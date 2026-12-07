@@ -1,0 +1,124 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../controllers/app_controller.dart';
+import '../idiomas/app_strings.dart';
+import '../screens/categories_screen.dart';
+import '../screens/favorites_screen.dart';
+import '../screens/home_screen.dart';
+import '../screens/settings_screen.dart';
+import '../theme/app_theme.dart';
+
+/// Adaptive root shell using NavigationBar in portrait and NavigationRail in landscape.
+class AppShell extends StatefulWidget {
+  const AppShell({
+    super.key,
+    required this.controller,
+  });
+
+  final AppController controller;
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  int _selectedIndex = 0;
+
+  void _selectTab(int index) {
+    setState(() {
+      _selectedIndex = index;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppStrings(widget.controller.locale);
+    final pages = [
+      HomeScreen(
+        controller: widget.controller,
+        onSelectTab: _selectTab,
+      ),
+      CategoriesScreen(controller: widget.controller),
+      FavoritesScreen(controller: widget.controller),
+      SettingsScreen(controller: widget.controller),
+    ];
+
+    final destinations = [
+      NavigationDestination(
+        icon: const Icon(Icons.home_outlined),
+        selectedIcon: const Icon(Icons.home),
+        label: strings.navHome,
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.grid_view_outlined),
+        selectedIcon: const Icon(Icons.grid_view_rounded),
+        label: strings.navCategories,
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.bookmark_outline),
+        selectedIcon: const Icon(Icons.bookmark),
+        label: strings.navFavorites,
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.settings_outlined),
+        selectedIcon: const Icon(Icons.settings),
+        label: strings.navSettings,
+      ),
+    ];
+
+    return OrientationBuilder(
+      builder: (context, orientation) {
+        if (orientation == Orientation.landscape) {
+          return Scaffold(
+            body: Row(
+              children: [
+                NavigationRail(
+                  selectedIndex: _selectedIndex,
+                  onDestinationSelected: _selectTab,
+                  backgroundColor: AppTheme.surface,
+                  indicatorColor: AppTheme.primaryContainer,
+                  labelType: NavigationRailLabelType.all,
+                  destinations: destinations
+                      .map(
+                        (d) => NavigationRailDestination(
+                          icon: d.icon,
+                          selectedIcon: d.selectedIcon,
+                          label: Text(d.label),
+                        ),
+                      )
+                      .toList(growable: false),
+                ),
+                const VerticalDivider(width: 1, color: AppTheme.surfaceVariant),
+                Expanded(
+                  child: IndexedStack(
+                    index: _selectedIndex,
+                    children: pages,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return Scaffold(
+          body: IndexedStack(
+            index: _selectedIndex,
+            children: pages,
+          ),
+          bottomNavigationBar: Container(
+            decoration: const BoxDecoration(
+              border: Border(
+                top: BorderSide(color: AppTheme.surfaceVariant, width: 1),
+              ),
+            ),
+            child: NavigationBar(
+              selectedIndex: _selectedIndex,
+              onDestinationSelected: _selectTab,
+              destinations: destinations,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
