@@ -1,34 +1,91 @@
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../controllers/app_controller.dart';
+import '../idiomas/app_strings.dart';
+import '../repositories/user_data_repository.dart';
+import '../sample_news.dart';
 import '../theme/app_theme.dart';
+import 'favorite_button.dart';
 
-/// Lightweight sample news data for Topic 1 navigation & Figma layout.
 class SampleNewsItem {
-  const SampleNewsItem({
+  const SampleNewsItem._({
+    required this.article,
+    required this.sample,
     required this.title,
     required this.summary,
-    required this.meta,
-    required this.categoryLabel,
-    required this.categoryColor,
-    required this.icon,
-    this.isFeatured = false,
+    required this.content,
   });
 
+  factory SampleNewsItem(FavoriteArticle article, AppStrings strings) {
+    final sample = SampleNews.byId(article.id);
+    final pt = sample?.article(const AppStrings(Locale('pt')));
+    final en = sample?.article(const AppStrings(Locale('en')));
+    final localized = sample?.article(strings);
+
+    String translate(
+      String? stored,
+      String? pt,
+      String? en,
+      String? localized,
+    ) {
+      if (stored != null && (stored == pt || stored == en)) {
+        return localized ?? stored;
+      }
+      return stored ?? '';
+    }
+
+    return SampleNewsItem._(
+      article: article,
+      sample: sample,
+      title: translate(article.title, pt?.title, en?.title, localized?.title),
+      summary: translate(
+        article.description,
+        pt?.description,
+        en?.description,
+        localized?.description,
+      ),
+      content: translate(
+        article.content,
+        pt?.content,
+        en?.content,
+        localized?.content,
+      ),
+    );
+  }
+
+  final FavoriteArticle article;
+  final SampleNews? sample;
   final String title;
   final String summary;
-  final String meta;
-  final String categoryLabel;
-  final Color categoryColor;
-  final IconData icon;
-  final bool isFeatured;
+  final String content;
+
+  String? categoryLabel(AppStrings strings) => switch (sample) {
+    SampleNews.quantum => strings.catTech,
+    SampleNews.exports => strings.catBusiness,
+    SampleNews.football => strings.catSports,
+    null => null,
+  };
+
+  Color get categoryColor => sample?.color ?? AppTheme.primary;
+  IconData get icon => sample?.icon ?? Icons.newspaper_outlined;
+
+  String meta(BuildContext context) {
+    final strings = AppStrings(Localizations.localeOf(context));
+    final material = MaterialLocalizations.of(context);
+    final date = article.publishedAt?.toLocal();
+    final author = article.author;
+    return [
+      ?article.sourceName,
+      if (author != null && author.isNotEmpty) strings.authorByline(author),
+      if (date != null)
+        '${material.formatShortDate(date)}, ${material.formatTimeOfDay(TimeOfDay.fromDateTime(date))}',
+    ].where((value) => value.isNotEmpty).join(' · ');
+  }
 }
 
 class CategoryBadge extends StatelessWidget {
-  const CategoryBadge({
-    super.key,
-    required this.label,
-    required this.color,
-  });
+  const CategoryBadge({super.key, required this.label, required this.color});
 
   final String label;
   final Color color;
@@ -59,56 +116,95 @@ class SampleNewsCard extends StatelessWidget {
     super.key,
     required this.item,
     required this.onTap,
+    required this.controller,
+    this.selected = false,
+    this.compact = false,
+    this.inFavorites = false,
   });
 
+  final AppController controller;
   final SampleNewsItem item;
   final VoidCallback onTap;
+  final bool selected;
+  final bool compact;
+  final bool inFavorites;
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppStrings(controller.locale);
+    final category = item.categoryLabel(strings);
+    final metadata = item.meta(context);
     return Card(
+      color: selected ? AppTheme.primaryContainer : null,
+      shape: selected
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: const BorderSide(color: AppTheme.primary, width: 1.5),
+            )
+          : null,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          padding: const EdgeInsets.all(12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  color: item.categoryColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(10),
+              if (!compact) ...[
+                Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    color: item.categoryColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  alignment: Alignment.center,
+                  child: switch (item.sample) {
+                    SampleNews.exports => SvgPicture.asset(
+                      'assets/icons/category-business.svg',
+                    ),
+                    SampleNews.football => SvgPicture.asset(
+                      'assets/icons/category-sports.svg',
+                    ),
+                    _ => Icon(item.icon, size: 30, color: item.categoryColor),
+                  },
                 ),
-                child: Icon(
-                  item.icon,
-                  size: 30,
-                  color: item.categoryColor,
-                ),
-              ),
-              const SizedBox(width: 12),
+                const SizedBox(width: 10),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+                    if (category != null) ...[
+                      if (compact)
+                        Row(
+                          children: [
+                            CategoryBadge(
+                              label: category,
+                              color: item.categoryColor,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                metadata,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.end,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppTheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      else
                         CategoryBadge(
-                          label: item.categoryLabel,
+                          label: category,
                           color: item.categoryColor,
                         ),
-                        const Spacer(),
-                        const Icon(
-                          Icons.bookmark_border,
-                          size: 20,
-                          color: AppTheme.onSurfaceVariant,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
+                      const SizedBox(height: 4),
+                    ],
                     Text(
                       item.title,
                       maxLines: 2,
@@ -120,31 +216,43 @@ class SampleNewsCard extends StatelessWidget {
                         color: AppTheme.onSurface,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      item.meta,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        height: 16 / 12,
-                        color: AppTheme.onSurfaceVariant,
+                    if (metadata.isNotEmpty &&
+                        (!compact || category == null)) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        metadata,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          height: 16 / 12,
+                          color: AppTheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      item.summary,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w400,
-                        height: 18 / 13,
-                        color: AppTheme.onSurfaceVariant,
+                    ],
+                    if (item.summary.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        item.summary,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          height: 18 / 13,
+                          color: AppTheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
+              if (!compact)
+                FavoriteButton(
+                  controller: controller,
+                  article: item.article,
+                  variant: inFavorites
+                      ? FavoriteButtonVariant.favoritesBookmark
+                      : FavoriteButtonVariant.cardBookmark,
+                ),
             ],
           ),
         ),

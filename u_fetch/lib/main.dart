@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_routes.dart';
 import 'controllers/app_controller.dart';
+import 'repositories/user_data_repository.dart';
 import 'theme/app_theme.dart';
 
 void main() {
@@ -102,7 +103,9 @@ class _DatabaseStartupState extends State<DatabaseStartup> {
           );
         }
         if (snapshot.connectionState == ConnectionState.done) {
-          return const UFetchApp();
+          return UFetchApp(
+            repository: UserDataRepository(Supabase.instance.client),
+          );
         }
         return const MaterialApp(
           home: Scaffold(body: Center(child: CircularProgressIndicator())),
@@ -120,9 +123,10 @@ class _SupabaseConfig {
 }
 
 class UFetchApp extends StatefulWidget {
-  const UFetchApp({super.key, this.controller});
+  const UFetchApp({super.key, this.controller, this.repository});
 
   final AppController? controller;
+  final UserDataRepository? repository;
 
   @override
   State<UFetchApp> createState() => _UFetchAppState();
@@ -134,9 +138,17 @@ class _UFetchAppState extends State<UFetchApp> {
   @override
   void initState() {
     super.initState();
-    _controller = widget.controller ?? AppController();
+    _controller =
+        widget.controller ?? AppController(repository: widget.repository);
     final deviceLocale = WidgetsBinding.instance.platformDispatcher.locale;
     _controller.initialize(deviceLocale: deviceLocale);
+    _controller.loadFavorites();
+  }
+
+  @override
+  void dispose() {
+    if (widget.controller == null) _controller.dispose();
+    super.dispose();
   }
 
   @override

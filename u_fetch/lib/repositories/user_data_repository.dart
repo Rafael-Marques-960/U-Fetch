@@ -53,10 +53,17 @@ class UserDataRepository {
       .select('id,slug,name_pt,name_en,icon')
       .order('id');
 
+  String get _userId {
+    final user = client.auth.currentUser;
+    if (user == null) throw StateError('No signed-in user');
+    return user.id;
+  }
+
   Future<List<FavoriteArticle>> favorites() async {
     final rows = await client
         .from('favorites')
         .select()
+        .eq('user_id', _userId)
         .order('created_at', ascending: false);
     return rows.map(FavoriteArticle.fromRow).toList();
   }
@@ -64,12 +71,16 @@ class UserDataRepository {
   Future<void> saveFavorite(FavoriteArticle article) async {
     await client.from('favorites').upsert({
       ...article.toRow(),
-      'user_id': client.auth.currentUser!.id,
+      'user_id': _userId,
     }, onConflict: 'user_id,article_id');
   }
 
   Future<void> removeFavorite(String articleId) async {
-    await client.from('favorites').delete().eq('article_id', articleId);
+    await client
+        .from('favorites')
+        .delete()
+        .eq('user_id', _userId)
+        .eq('article_id', articleId);
   }
 
   Future<String?> language() async {

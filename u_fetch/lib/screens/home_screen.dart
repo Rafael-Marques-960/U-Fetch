@@ -4,7 +4,9 @@ import '../app_routes.dart';
 import '../controllers/app_controller.dart';
 import '../idiomas/app_strings.dart';
 import '../theme/app_theme.dart';
+import '../sample_news.dart';
 import '../widgets/sample_news_card.dart';
+import '../widgets/favorite_button.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
@@ -26,32 +28,12 @@ class HomeScreen extends StatelessWidget {
     final strings = AppStrings(controller.locale);
 
     final heroItem = SampleNewsItem(
-      title: strings.sampleHeroTitle,
-      summary: strings.sampleHeroSummary,
-      meta: strings.sampleHeroMeta,
-      categoryLabel: strings.catTech,
-      categoryColor: AppTheme.catTechnology,
-      icon: Icons.memory_outlined,
-      isFeatured: true,
+      SampleNews.quantum.article(strings),
+      strings,
     );
-
     final recentItems = [
-      SampleNewsItem(
-        title: strings.sampleCard1Title,
-        summary: strings.sampleCard1Summary,
-        meta: strings.sampleCard1Meta,
-        categoryLabel: strings.catBusiness,
-        categoryColor: AppTheme.catBusiness,
-        icon: Icons.trending_up_rounded,
-      ),
-      SampleNewsItem(
-        title: strings.sampleCard2Title,
-        summary: strings.sampleCard2Summary,
-        meta: strings.sampleCard2Meta,
-        categoryLabel: strings.catSports,
-        categoryColor: AppTheme.catSports,
-        icon: Icons.emoji_events_outlined,
-      ),
+      for (final sample in [SampleNews.exports, SampleNews.football])
+        SampleNewsItem(sample.article(strings), strings),
     ];
 
     return Scaffold(
@@ -129,12 +111,13 @@ class HomeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           _FeaturedHeroCard(
+            controller: controller,
             item: heroItem,
             featuredPillLabel: strings.featuredPill,
             onTap: () => Navigator.pushNamed(
               context,
               AppRoutes.articleDetail,
-              arguments: heroItem,
+              arguments: heroItem.article,
             ),
           ),
           const SizedBox(height: 12),
@@ -231,11 +214,12 @@ class HomeScreen extends StatelessWidget {
           const SizedBox(height: 8),
           for (final item in recentItems) ...[
             SampleNewsCard(
+              controller: controller,
               item: item,
               onTap: () => Navigator.pushNamed(
                 context,
                 AppRoutes.articleDetail,
-                arguments: item,
+                arguments: item.article,
               ),
             ),
             const SizedBox(height: 8),
@@ -248,11 +232,13 @@ class HomeScreen extends StatelessWidget {
 
 class _FeaturedHeroCard extends StatelessWidget {
   const _FeaturedHeroCard({
+    required this.controller,
     required this.item,
     required this.featuredPillLabel,
     required this.onTap,
   });
 
+  final AppController controller;
   final SampleNewsItem item;
   final String featuredPillLabel;
   final VoidCallback onTap;
@@ -287,7 +273,7 @@ class _FeaturedHeroCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     CategoryBadge(
-                      label: item.categoryLabel,
+                      label: AppStrings(controller.locale).catTech,
                       color: item.categoryColor,
                     ),
                     const SizedBox(width: 8),
@@ -336,7 +322,7 @@ class _FeaturedHeroCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      item.meta,
+                      item.meta(context),
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
@@ -344,15 +330,7 @@ class _FeaturedHeroCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(
-                    width: 44,
-                    height: 36,
-                    child: Icon(
-                      Icons.bookmark_border,
-                      size: 22,
-                      color: AppTheme.onSurfaceVariant,
-                    ),
-                  ),
+                  FavoriteButton(controller: controller, article: item.article),
                 ],
               ),
             ],

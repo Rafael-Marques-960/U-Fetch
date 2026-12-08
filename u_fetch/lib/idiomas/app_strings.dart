@@ -35,14 +35,10 @@ class AppStrings {
   String get sampleHeroSummary => _isPt
       ? 'Novo polo científico liga universidades portuguesas a redes europeias e startups.'
       : 'New science hub connects Portuguese universities to European networks and startups.';
-  String get sampleHeroMeta =>
-      _isPt ? 'Público · Há 15 min' : 'Público · 15m ago';
 
   String get sampleCard1Title => _isPt
       ? 'Exportações crescem 6,4% no último trimestre'
       : 'Exports grow 6.4% in the last quarter';
-  String get sampleCard1Meta =>
-      _isPt ? 'Jornal de Negócios · Há 42 min' : 'Business Journal · 42m ago';
   String get sampleCard1Summary => _isPt
       ? 'Tecnologia e renováveis lideram na UE.'
       : 'Technology and renewables lead across the EU.';
@@ -50,26 +46,71 @@ class AppStrings {
   String get sampleCard2Title => _isPt
       ? 'Seleção garante vaga direta no Europeu'
       : 'National team secures direct spot in the Euros';
-  String get sampleCard2Meta =>
-      _isPt ? 'A Bola · Há 1 hora' : 'A Bola · 1h ago';
   String get sampleCard2Summary => _isPt
       ? 'Vitória em Braga garante apuramento.'
       : 'Victory in Braga seals qualification.';
 
   // Detail
   String get articleDetail => _isPt ? 'Notícia' : 'Article';
-  String get backToList => _isPt ? 'Regressar à lista' : 'Back to list';
-  String get sampleBody => _isPt
-      ? 'Ecrã de detalhe provisório para validar o fluxo de navegação entre a lista e o detalhe.'
-      : 'Placeholder detail screen to verify navigation between the list and detail view.';
+  String get sampleHeroBody => ptEn(
+    'O centro deverá abrir em 2027. O projeto prevê espaço para equipas de investigação e acesso partilhado a equipamento de computação quântica por universidades e empresas.',
+    'The hub is expected to open in 2027. The project includes space for research teams and shared access to quantum computing equipment for universities and companies.',
+  );
+  String get sampleCard1Body => ptEn(
+    'As exportações subiram 6,4% no último trimestre. Os setores da tecnologia e das energias renováveis lideraram as vendas para os restantes países da União Europeia.',
+    'Exports rose by 6.4% in the last quarter. The technology and renewable energy sectors led sales to other European Union countries.',
+  );
+  String get sampleCard2Body => ptEn(
+    'A seleção venceu em Braga e assegurou um lugar no Europeu. O resultado evitou a necessidade de disputar o play-off de apuramento.',
+    'The national team won in Braga and secured a place at the Euros. The result meant the team would avoid a qualifying play-off.',
+  );
+
+  String get saveFavorite => ptEn('Guardar nos favoritos', 'Save to favorites');
+  String get removeFavorite =>
+      ptEn('Remover dos favoritos', 'Remove from favorites');
+  String get noFavorites => ptEn('Ainda sem favoritos', 'No favorites yet');
+  String get emptyFavoritesHint => ptEn(
+    'Guarda as notícias que mais te interessam para as leres mais tarde.',
+    'Save the stories that interest you and read them later.',
+  );
+  String get exploreNews => ptEn('Explorar notícias', 'Explore news');
+  String get favoritesCloud => ptEn('Na nuvem', 'In the cloud');
+  String get favoritesSavedOnline =>
+      ptEn('Guardados na nuvem', 'Saved in the cloud');
+  String authorByline(String name) => ptEn('Por $name', 'By $name');
+  String get openOriginal =>
+      ptEn('Abrir notícia original', 'Open original story');
+  String get originalOpenError => ptEn(
+    'Não foi possível abrir a notícia original.',
+    'Could not open the original story.',
+  );
+  String get sampleArticleNotice =>
+      ptEn('Notícia de exemplo.', 'Sample news story.');
+  String get articleSourceNotice => ptEn(
+    'Abre o artigo original para ler o texto completo.',
+    'Open the original story to read the full text.',
+  );
+  String get favoritesLoadError => ptEn(
+    'Não foi possível carregar os favoritos.',
+    'Could not load favorites.',
+  );
+  String get favoriteUpdateError => ptEn(
+    'Não foi possível atualizar os favoritos.',
+    'Could not update favorites.',
+  );
+  String get favoriteRemoved =>
+      ptEn('Artigo removido dos favoritos', 'Article removed from favorites');
+  String get undo => ptEn('Desfazer', 'Undo');
+  String get remove => ptEn('Remover', 'Remove');
+  String get openOriginalShort => ptEn('Abrir original', 'Open original');
+  String get retry => ptEn('Tentar novamente', 'Try again');
 
   // Settings
   String get appLanguage => _isPt ? 'Idioma da aplicação' : 'App language';
   String get portuguese => _isPt ? 'Português' : 'Portuguese';
   String get english => _isPt ? 'Inglês' : 'English';
-  String get settingsPlaceholderNote => _isPt
-      ? 'Preferência guardada localmente.'
-      : 'Preference saved locally.';
+  String get settingsPlaceholderNote =>
+      _isPt ? 'Preferência guardada localmente.' : 'Preference saved locally.';
 
   // Incremental placeholders
   String placeholderFor(String section) => _isPt
