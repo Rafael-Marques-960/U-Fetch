@@ -1,4 +1,6 @@
 # Miscellaneous
+!pubspec.lock
+supabase.local.json
 *.class
 *.log
 *.pyc

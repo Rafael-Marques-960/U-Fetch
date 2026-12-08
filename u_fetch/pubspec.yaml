@@ -39,6 +39,7 @@ dependencies:
   shared_preferences: ^2.5.6
   url_launcher: ^6.3.3
   intl: ^0.20.3
+  supabase_flutter: ^2.18.3
   flutter_localizations:
     sdk: flutter
 
@@ -58,6 +59,8 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  assets:
+    - assets/config/
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
