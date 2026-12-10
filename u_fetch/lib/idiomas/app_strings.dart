@@ -71,6 +71,25 @@ class AppStrings {
       ? 'Preferência guardada localmente.'
       : 'Preference saved locally.';
 
+  // List & search
+  String get searchHint =>
+      _isPt ? 'Pesquisar notícias...' : 'Search news...';
+  String get clearSearch => _isPt ? 'Limpar pesquisa' : 'Clear search';
+  String get refresh => _isPt ? 'Atualizar notícias' : 'Refresh news';
+  String get categoryLabel => _isPt ? 'Categoria' : 'Category';
+  String get languageLabel => _isPt ? 'Idioma' : 'Language';
+  String get allOption => _isPt ? 'Todos' : 'All';
+  String get noResults => _isPt
+      ? 'Nenhuma notícia encontrada.'
+      : 'No news articles found.';
+  String get tryAnotherFilter => _isPt
+      ? 'Experimente outro termo, categoria ou idioma.'
+      : 'Try another search term, category, or language.';
+  String get clearFilters => _isPt ? 'Limpar filtros' : 'Clear filters';
+  String resultsCount(int count) => _isPt
+      ? '$count resultado${count == 1 ? '' : 's'} encontrado${count == 1 ? '' : 's'}'
+      : '$count result${count == 1 ? '' : 's'} found';
+
   // Incremental placeholders
   String placeholderFor(String section) => _isPt
       ? 'O ecrã "$section" será implementado nos próximos tópicos.'

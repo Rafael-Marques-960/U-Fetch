@@ -11,6 +11,8 @@ class SampleNewsItem {
     required this.categoryLabel,
     required this.categoryColor,
     required this.icon,
+    this.categoryId = 'technology',
+    this.language = 'pt',
     this.isFeatured = false,
   });
 
@@ -20,6 +22,8 @@ class SampleNewsItem {
   final String categoryLabel;
   final Color categoryColor;
   final IconData icon;
+  final String categoryId;
+  final String language;
   final bool isFeatured;
 }
 
