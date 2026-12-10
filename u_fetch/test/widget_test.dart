@@ -41,6 +41,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Notícias'), findsOneWidget);
 
+    // Search filter: clear button only appears when text is non-empty,
+    // and unmatched query shows empty-results state.
+    expect(find.byIcon(Icons.clear), findsNothing);
+    await tester.enterText(find.byType(TextField), 'quântica');
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.clear), findsOneWidget);
+    expect(find.text('1 resultado encontrado'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'inexistente');
+    await tester.pumpAndSettle();
+    expect(find.text('Nenhuma notícia encontrada.'), findsOneWidget);
+
+    await tester.tap(find.text('Limpar filtros'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.clear), findsNothing);
+    expect(find.text('4 resultados encontrados'), findsOneWidget);
+
     // Return to Home shell via AppBar back button.
     await tester.tap(find.byType(IconButton).first);
     await tester.pumpAndSettle();
