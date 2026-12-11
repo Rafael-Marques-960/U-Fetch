@@ -7,6 +7,7 @@ import '../idiomas/app_strings.dart';
 import '../models/article.dart';
 import '../services/news_api_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/news_error_icon.dart';
 import '../widgets/sample_news_card.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -55,7 +56,6 @@ class _HomeScreenState extends State<HomeScreen> {
       final results = await widget.controller.newsApiService.fetchTopHeadlines(
         category: 'general',
         language: lang,
-        max: 10,
         forceRefresh: forceRefresh,
       );
       if (!mounted) return;
@@ -161,6 +161,7 @@ class _HomeScreenState extends State<HomeScreen> {
               )
             else if (_error != null)
               _ErrorCard(
+                icon: newsErrorIcon(_error),
                 message: _error is NewsApiException
                     ? (_error as NewsApiException).localizedMessage(strings)
                     : strings.errorUnknown,
@@ -169,6 +170,7 @@ class _HomeScreenState extends State<HomeScreen> {
               )
             else if (heroArticle == null)
               _ErrorCard(
+                icon: Icons.search_off_outlined,
                 message: strings.noResults,
                 retryLabel: strings.retry,
                 onRetry: () => _loadHeadlines(forceRefresh: true),
@@ -308,11 +310,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
 class _ErrorCard extends StatelessWidget {
   const _ErrorCard({
+    required this.icon,
     required this.message,
     required this.retryLabel,
     required this.onRetry,
   });
 
+  final IconData icon;
   final String message;
   final String retryLabel;
   final VoidCallback onRetry;
@@ -324,11 +328,7 @@ class _ErrorCard extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            const Icon(
-              Icons.cloud_off_outlined,
-              size: 40,
-              color: AppTheme.primary,
-            ),
+            Icon(icon, size: 40, color: AppTheme.primary),
             const SizedBox(height: 10),
             Text(
               message,

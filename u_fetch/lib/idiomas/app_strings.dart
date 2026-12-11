@@ -80,6 +80,18 @@ class AppStrings {
   String get errorMissingApiKey => _isPt
       ? 'Chave da API em falta. Adiciona GNEWS_API_KEY ao ficheiro .env e executa com --dart-define-from-file=.env.'
       : 'Missing API key. Add GNEWS_API_KEY to .env and run with --dart-define-from-file=.env.';
+  String get errorDailyQuotaExceeded => _isPt
+      ? 'Atingiste o limite diário de pedidos da GNews. Volta a tentar após a meia-noite (UTC).'
+      : 'You’ve reached the daily GNews request limit. Try again after midnight (UTC).';
+  String get errorUnverifiedEmail => _isPt
+      ? 'Confirma o endereço de e-mail da tua conta GNews para aceder às notícias.'
+      : 'Verify your GNews account email address to access the news.';
+  String get errorAccessDenied => _isPt
+      ? 'A GNews recusou o acesso. Verifica o estado da conta e a quota diária.'
+      : 'GNews denied access. Check your account status and daily quota.';
+  String get errorRateLimited => _isPt
+      ? 'Demasiados pedidos em pouco tempo. Aguarda alguns segundos e tenta novamente.'
+      : 'Too many requests in a short time. Wait a few seconds and try again.';
   String get errorNoInternet => _isPt
       ? 'Sem ligação à Internet ou tempo limite excedido. Verifica a rede e tenta novamente.'
       : 'No Internet connection or request timed out. Check your network and try again.';

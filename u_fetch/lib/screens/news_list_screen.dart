@@ -6,6 +6,7 @@ import '../idiomas/app_strings.dart';
 import '../models/article.dart';
 import '../services/news_api_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/news_error_icon.dart';
 import '../widgets/sample_news_card.dart';
 
 class NewsListScreen extends StatefulWidget {
@@ -28,6 +29,7 @@ class _NewsListScreenState extends State<NewsListScreen> {
   final _filtersKey = GlobalKey();
   late String _selectedCategory;
   String _selectedLanguage = 'all';
+  int _latestRequestId = 0;
   List<Article> _articles = const [];
   bool _loading = true;
   Object? _error;
@@ -49,13 +51,16 @@ class _NewsListScreenState extends State<NewsListScreen> {
   }
 
   Future<void> _fetchNews({bool forceRefresh = false}) async {
+    final requestId = ++_latestRequestId;
+    final query = _searchController.text.trim();
     setState(() {
+      // GNews supports categories only for top headlines.
+      if (query.isNotEmpty) _selectedCategory = 'all';
       _loading = true;
       _error = null;
     });
 
     try {
-      final query = _searchController.text.trim();
       final languageParam = _selectedLanguage == 'all'
           ? null
           : _selectedLanguage;
@@ -67,22 +72,20 @@ class _NewsListScreenState extends State<NewsListScreen> {
           ? await widget.controller.newsApiService.searchArticles(
               query: query,
               language: languageParam,
-              max: 15,
               forceRefresh: forceRefresh,
             )
           : await widget.controller.newsApiService.fetchTopHeadlines(
               category: categoryParam,
               language: languageParam,
-              max: 15,
               forceRefresh: forceRefresh,
             );
-      if (!mounted) return;
+      if (!mounted || requestId != _latestRequestId) return;
       setState(() {
         _articles = results;
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || requestId != _latestRequestId) return;
       setState(() {
         _error = e;
         _loading = false;
@@ -285,7 +288,7 @@ class _NewsListScreenState extends State<NewsListScreen> {
           : strings.errorUnknown;
       return _messageSliver([
         const SizedBox(height: 32),
-        const Icon(Icons.wifi_off_outlined, size: 48, color: AppTheme.primary),
+        Icon(newsErrorIcon(_error), size: 48, color: AppTheme.primary),
         const SizedBox(height: 12),
         Text(
           message,
