@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app_routes.dart';
 import 'controllers/app_controller.dart';
 import 'repositories/user_data_repository.dart';
+import 'services/news_api_service.dart';
 import 'theme/app_theme.dart';
 
 void main() {
@@ -103,8 +104,30 @@ class _DatabaseStartupState extends State<DatabaseStartup> {
           );
         }
         if (snapshot.connectionState == ConnectionState.done) {
-          return UFetchApp(
-            repository: UserDataRepository(Supabase.instance.client),
+          final client = Supabase.instance.client;
+          return StreamBuilder<AuthState>(
+            stream: client.auth.onAuthStateChange,
+            builder: (context, _) {
+              final userId = client.auth.currentUser?.id;
+              if (userId == null) {
+                return MaterialApp(
+                  home: Scaffold(
+                    body: Center(
+                      child: ElevatedButton(
+                        onPressed: () => setState(() {
+                          startup = connect();
+                        }),
+                        child: const Text('Tentar novamente'),
+                      ),
+                    ),
+                  ),
+                );
+              }
+              return UFetchApp(
+                key: ValueKey(userId),
+                repository: UserDataRepository(client),
+              );
+            },
           );
         }
         return const MaterialApp(
@@ -123,10 +146,16 @@ class _SupabaseConfig {
 }
 
 class UFetchApp extends StatefulWidget {
-  const UFetchApp({super.key, this.controller, this.repository});
+  const UFetchApp({
+    super.key,
+    this.controller,
+    this.repository,
+    this.newsService,
+  });
 
   final AppController? controller;
   final UserDataRepository? repository;
+  final NewsApiService? newsService;
 
   @override
   State<UFetchApp> createState() => _UFetchAppState();
@@ -134,6 +163,7 @@ class UFetchApp extends StatefulWidget {
 
 class _UFetchAppState extends State<UFetchApp> {
   late final AppController _controller;
+  late final _newsService = widget.newsService ?? NewsApiService();
 
   @override
   void initState() {
@@ -148,6 +178,7 @@ class _UFetchAppState extends State<UFetchApp> {
   @override
   void dispose() {
     if (widget.controller == null) _controller.dispose();
+    if (widget.newsService == null) _newsService.close();
     super.dispose();
   }
 
@@ -174,7 +205,7 @@ class _UFetchAppState extends State<UFetchApp> {
           },
           initialRoute: AppRoutes.home,
           onGenerateRoute: (settings) =>
-              AppRoutes.onGenerateRoute(settings, _controller),
+              AppRoutes.onGenerateRoute(settings, _controller, _newsService),
         );
       },
     );

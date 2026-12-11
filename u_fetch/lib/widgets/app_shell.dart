@@ -6,6 +6,7 @@ import '../screens/categories_screen.dart';
 import '../screens/favorites_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/settings_screen.dart';
+import '../services/news_api_service.dart';
 import '../theme/app_theme.dart';
 
 /// Adaptive root shell using NavigationBar in portrait and NavigationRail in landscape.
@@ -13,9 +14,11 @@ class AppShell extends StatefulWidget {
   const AppShell({
     super.key,
     required this.controller,
+    required this.service,
   });
 
   final AppController controller;
+  final NewsApiService service;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -36,6 +39,7 @@ class _AppShellState extends State<AppShell> {
     final pages = [
       HomeScreen(
         controller: widget.controller,
+        service: widget.service,
         onSelectTab: _selectTab,
       ),
       CategoriesScreen(controller: widget.controller),

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/news_api_service.dart';
+
 class AppStrings {
   const AppStrings(this.locale);
 
@@ -28,6 +30,54 @@ class AppStrings {
   String get catTech => _isPt ? 'Tecnologia' : 'Technology';
   String get catBusiness => _isPt ? 'Economia' : 'Business';
   String get catSports => _isPt ? 'Desporto' : 'Sports';
+
+  String get newsAll => ptEn('Todos', 'All');
+  String get newsCategory => ptEn('Categoria', 'Category');
+  String get newsLanguage => ptEn('Idioma', 'Language');
+  String get searchNews => ptEn('Pesquisar notícias…', 'Search news…');
+  String searchInCategory(String category) =>
+      ptEn('Pesquisar em $category…', 'Search in $category…');
+  String get submitNewsSearch => ptEn('Pesquisar', 'Search');
+  String get clearNewsSearch => ptEn('Limpar pesquisa', 'Clear search');
+  String get clearNewsFilters => ptEn('Limpar filtros', 'Clear filters');
+  String get loadingNews => ptEn('A carregar notícias', 'Loading news');
+  String get refreshNews => ptEn('Atualizar notícias', 'Refresh news');
+  String get retryNews => ptEn('Tentar novamente', 'Try again');
+  String newsResults(int count) => count == 1
+      ? ptEn('1 resultado encontrado', '1 result found')
+      : ptEn('$count resultados encontrados', '$count results found');
+  String get noNews => ptEn('Sem resultados encontrados', 'No results found');
+  String noNewsFor(String keywords) => ptEn(
+    'Não foram encontradas notícias para "$keywords" com os filtros atuais.',
+    'No articles matched "$keywords" with the current filters.',
+  );
+
+  String newsError(Object? error) => switch (error) {
+    NewsFailure.missingKey => ptEn(
+      'A chave GNews ainda não está configurada.',
+      'The GNews API key has not been configured.',
+    ),
+    NewsFailure.rejectedKey => ptEn(
+      'O GNews rejeitou a chave da API.',
+      'GNews rejected the API key.',
+    ),
+    NewsFailure.tooManyRequests => ptEn(
+      'Demasiados pedidos seguidos ao GNews. Espera uns segundos e tenta novamente.',
+      'Too many requests to GNews in a row. Wait a few seconds and try again.',
+    ),
+    NewsFailure.dailyLimit => ptEn(
+      'O GNews recusou o acesso: limite diário atingido ou conta por verificar. A quota renova às 00h00 UTC.',
+      'GNews refused access: daily limit reached or account not verified. The quota resets at 00:00 UTC.',
+    ),
+    NewsFailure.network => ptEn(
+      'Não foi possível contactar o GNews. Verifica a ligação.',
+      'Could not reach GNews. Check your connection.',
+    ),
+    _ => ptEn(
+      'Não foi possível carregar as notícias.',
+      'Could not load the news.',
+    ),
+  };
 
   String get sampleHeroTitle => _isPt
       ? 'Lisboa acolhe centro europeu de computação quântica em 2027'
@@ -77,6 +127,13 @@ class AppStrings {
   String get favoritesCloud => ptEn('Na nuvem', 'In the cloud');
   String get favoritesSavedOnline =>
       ptEn('Guardados na nuvem', 'Saved in the cloud');
+  String get favoritesOffline => ptEn('Offline', 'Offline');
+  String get favoritesSavedLocally =>
+      ptEn('A mostrar a cópia offline', 'Showing the offline copy');
+  String get favoritesLocalError => ptEn(
+    'Não foi possível guardar a cópia offline.',
+    'Could not save the offline copy.',
+  );
   String authorByline(String name) => ptEn('Por $name', 'By $name');
   String get openOriginal =>
       ptEn('Abrir notícia original', 'Open original story');
@@ -109,8 +166,23 @@ class AppStrings {
   String get appLanguage => _isPt ? 'Idioma da aplicação' : 'App language';
   String get portuguese => _isPt ? 'Português' : 'Portuguese';
   String get english => _isPt ? 'Inglês' : 'English';
-  String get settingsPlaceholderNote =>
-      _isPt ? 'Preferência guardada localmente.' : 'Preference saved locally.';
+  String get settingsPlaceholderNote => ptEn(
+    'A preferência fica guardada no dispositivo e na nuvem.',
+    'The preference is saved on the device and in the cloud.',
+  );
+
+  String categoriesAvailable(int count) => ptEn(
+    '$count categorias disponíveis · sincronizado na nuvem',
+    '$count categories available · synced in the cloud',
+  );
+  String get refreshCategories =>
+      ptEn('Atualizar categorias', 'Refresh categories');
+  String get categoriesError => ptEn(
+    'Não foi possível carregar as categorias. Verifica a ligação.',
+    'Could not load the categories. Check your connection.',
+  );
+  String get noCategories =>
+      ptEn('Ainda não há categorias.', 'There are no categories yet.');
 
   // Incremental placeholders
   String placeholderFor(String section) => _isPt

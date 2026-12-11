@@ -120,6 +120,8 @@ class SampleNewsCard extends StatelessWidget {
     this.selected = false,
     this.compact = false,
     this.inFavorites = false,
+    this.category,
+    this.categoryColor,
   });
 
   final AppController controller;
@@ -128,11 +130,15 @@ class SampleNewsCard extends StatelessWidget {
   final bool selected;
   final bool compact;
   final bool inFavorites;
+  final String? category;
+  final Color? categoryColor;
 
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings(controller.locale);
-    final category = item.categoryLabel(strings);
+    final category = this.category ?? item.categoryLabel(strings);
+    final categoryColor = this.categoryColor ?? item.categoryColor;
+    final imageUrl = item.article.imageUrl;
     final metadata = item.meta(context);
     return Card(
       color: selected ? AppTheme.primaryContainer : null,
@@ -155,19 +161,31 @@ class SampleNewsCard extends StatelessWidget {
                   width: 72,
                   height: 72,
                   decoration: BoxDecoration(
-                    color: item.categoryColor.withValues(alpha: 0.14),
+                    color: categoryColor.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   alignment: Alignment.center,
-                  child: switch (item.sample) {
-                    SampleNews.exports => SvgPicture.asset(
-                      'assets/icons/category-business.svg',
-                    ),
-                    SampleNews.football => SvgPicture.asset(
-                      'assets/icons/category-sports.svg',
-                    ),
-                    _ => Icon(item.icon, size: 30, color: item.categoryColor),
-                  },
+                  clipBehavior: Clip.antiAlias,
+                  child: imageUrl != null
+                      ? SizedBox.expand(
+                          child: Image.network(
+                            imageUrl,
+                            fit: BoxFit.cover,
+                            webHtmlElementStrategy:
+                                WebHtmlElementStrategy.fallback,
+                            errorBuilder: (_, _, _) =>
+                                Icon(item.icon, size: 30, color: categoryColor),
+                          ),
+                        )
+                      : switch (item.sample) {
+                          SampleNews.exports => SvgPicture.asset(
+                            'assets/icons/category-business.svg',
+                          ),
+                          SampleNews.football => SvgPicture.asset(
+                            'assets/icons/category-sports.svg',
+                          ),
+                          _ => Icon(item.icon, size: 30, color: categoryColor),
+                        },
                 ),
                 const SizedBox(width: 10),
               ],
@@ -181,7 +199,7 @@ class SampleNewsCard extends StatelessWidget {
                           children: [
                             CategoryBadge(
                               label: category,
-                              color: item.categoryColor,
+                              color: categoryColor,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -199,10 +217,7 @@ class SampleNewsCard extends StatelessWidget {
                           ],
                         )
                       else
-                        CategoryBadge(
-                          label: category,
-                          color: item.categoryColor,
-                        ),
+                        CategoryBadge(label: category, color: categoryColor),
                       const SizedBox(height: 4),
                     ],
                     Text(

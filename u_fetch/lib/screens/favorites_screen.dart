@@ -24,14 +24,21 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
-    final strings = AppStrings(controller.locale);
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
+        final strings = AppStrings(controller.locale);
         final articles = controller.favorites;
+        final state = controller.favoritesLoadState;
+        final offline = state == FavoritesLoadState.offline;
+        final showStatus =
+            offline ||
+            (state == FavoritesLoadState.ready &&
+                controller.favoritesCacheFailed);
         return LayoutBuilder(
           builder: (context, constraints) {
-            if (articles.isNotEmpty &&
+            if ((state == FavoritesLoadState.ready || offline) &&
+                articles.isNotEmpty &&
                 MediaQuery.orientationOf(context) == Orientation.landscape &&
                 constraints.maxWidth >= 620) {
               final selected =
@@ -51,7 +58,15 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _title(strings, articles.length, compact: true),
+                              _title(
+                                strings,
+                                articles.length,
+                                compact: !showStatus,
+                              ),
+                              if (showStatus) ...[
+                                const SizedBox(height: 12),
+                                _syncStatus(strings, offline: offline),
+                              ],
                               const SizedBox(height: 12),
                               Expanded(
                                 child: _list(
@@ -83,40 +98,85 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
               );
             }
 
+            final Widget body;
+            if (state == FavoritesLoadState.loading) {
+              body = const Center(child: CircularProgressIndicator());
+            } else if (state == FavoritesLoadState.error) {
+              body = _message(
+                title: strings.favoritesLoadError,
+                buttonLabel: strings.retry,
+                onPressed: controller.loadFavorites,
+              );
+            } else if (articles.isEmpty) {
+              body = _message(
+                emptyFavorites: true,
+                title: strings.noFavorites,
+                description: strings.emptyFavoritesHint,
+                buttonLabel: strings.exploreNews,
+                onPressed: () =>
+                    Navigator.pushNamed(context, AppRoutes.newsList),
+              );
+            } else {
+              body = Padding(
+                padding: const EdgeInsets.all(16),
+                child: _list(articles, strings, showCloud: !showStatus),
+              );
+            }
             return Scaffold(
               appBar: AppBar(
                 title: _title(strings, articles.length),
                 toolbarHeight: 64,
               ),
-              body: switch (controller.favoritesLoadState) {
-                FavoritesLoadState.loading => const Center(
-                  child: CircularProgressIndicator(),
-                ),
-                FavoritesLoadState.error => _message(
-                  icon: Icons.cloud_off_outlined,
-                  title: strings.favoritesLoadError,
-                  buttonLabel: strings.retry,
-                  onPressed: controller.loadFavorites,
-                ),
-                _ when articles.isEmpty => _message(
-                  emptyFavorites: true,
-                  title: strings.noFavorites,
-                  description: strings.emptyFavoritesHint,
-                  buttonLabel: strings.exploreNews,
-                  onPressed: () =>
-                      Navigator.pushNamed(context, AppRoutes.newsList),
-                ),
-                _ => Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: _list(articles, strings),
-                ),
-              },
+              body: showStatus
+                  ? Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                          child: _syncStatus(strings, offline: offline),
+                        ),
+                        Expanded(child: body),
+                      ],
+                    )
+                  : body,
             );
           },
         );
       },
     );
   }
+
+  Widget _syncStatus(AppStrings strings, {required bool offline}) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    decoration: BoxDecoration(
+      color: AppTheme.primaryContainer,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      children: [
+        const Icon(
+          Icons.cloud_off_outlined,
+          color: AppTheme.onPrimaryContainer,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            offline
+                ? strings.favoritesSavedLocally
+                : strings.favoritesLocalError,
+            style: const TextStyle(
+              color: AppTheme.onPrimaryContainer,
+              fontSize: 13,
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: strings.retry,
+          icon: const Icon(Icons.refresh),
+          onPressed: widget.controller.loadFavorites,
+        ),
+      ],
+    ),
+  );
 
   Widget _title(AppStrings strings, int count, {bool compact = false}) => Row(
     children: [
@@ -181,10 +241,11 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     List<FavoriteArticle> articles,
     AppStrings strings, {
     String? selectedId,
+    bool showCloud = true,
   }) {
     return ListView(
       children: [
-        if (selectedId == null) ...[
+        if (selectedId == null && showCloud) ...[
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
@@ -233,7 +294,6 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   }
 
   Widget _message({
-    IconData icon = Icons.cloud_off_outlined,
     bool emptyFavorites = false,
     required String title,
     String? description,
@@ -260,7 +320,11 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                     backgroundColor: AppTheme.primaryContainer,
                     child: emptyFavorites
                         ? SvgPicture.asset('assets/icons/favorites-empty.svg')
-                        : Icon(icon, size: 32, color: AppTheme.primary),
+                        : const Icon(
+                            Icons.cloud_off_outlined,
+                            size: 32,
+                            color: AppTheme.primary,
+                          ),
                   ),
                   const SizedBox(height: 14),
                   Text(

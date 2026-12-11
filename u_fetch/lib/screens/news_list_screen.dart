@@ -1,86 +1,419 @@
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_routes.dart';
 import '../controllers/app_controller.dart';
 import '../idiomas/app_strings.dart';
-import '../sample_news.dart';
+import '../repositories/user_data_repository.dart';
+import '../services/news_api_service.dart';
+import '../theme/app_theme.dart';
 import '../widgets/sample_news_card.dart';
 import 'article_detail_screen.dart';
 
 class NewsListScreen extends StatefulWidget {
-  const NewsListScreen({super.key, required this.controller});
+  const NewsListScreen({
+    super.key,
+    required this.controller,
+    required this.service,
+    this.initialCategory,
+  });
 
   final AppController controller;
+  final NewsApiService service;
+  final String? initialCategory;
 
   @override
   State<NewsListScreen> createState() => _NewsListScreenState();
 }
 
 class _NewsListScreenState extends State<NewsListScreen> {
+  final _search = TextEditingController();
+  late String? _category = widget.initialCategory;
+  String? _language;
+  String _keywords = '';
   int _selectedIndex = 0;
+  bool _refreshing = false;
+  late Future<List<FavoriteArticle>> _articles = _load();
+
+  Future<List<FavoriteArticle>> _load({bool refresh = false}) =>
+      widget.service.load((
+        category: _category,
+        language: _language,
+        keywords: _keywords,
+      ), refresh: refresh);
+
+  void _update(VoidCallback update) {
+    setState(() {
+      update();
+      _reload();
+    });
+  }
+
+  void _reload({bool refresh = false}) {
+    _selectedIndex = 0;
+    _refreshing = refresh;
+    _articles = _load(refresh: refresh);
+  }
+
+  Future<void> _refresh() async {
+    setState(() => _reload(refresh: true));
+    try {
+      await _articles;
+    } on NewsFailure {
+      return;
+    }
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final controller = widget.controller;
-    final strings = AppStrings(controller.locale);
-    final items = [
-      for (final sample in SampleNews.values)
-        SampleNewsItem(sample.article(strings), strings),
-    ];
+    final strings = AppStrings(widget.controller.locale);
+    final categories = <String?, String>{
+      null: strings.newsAll,
+      'technology': strings.catTech,
+      'sports': strings.catSports,
+      'business': strings.catBusiness,
+      'world': strings.ptEn('Mundo', 'World'),
+      'nation': strings.ptEn('País', 'Nation'),
+      'entertainment': strings.ptEn('Entretenimento', 'Entertainment'),
+      'science': strings.ptEn('Ciência', 'Science'),
+      'health': strings.ptEn('Saúde', 'Health'),
+    };
+    final categoryTitle = _category == null ? null : categories[_category];
+    final showFilters =
+        MediaQuery.viewInsetsOf(context).bottom == 0 ||
+        MediaQuery.orientationOf(context) == Orientation.portrait;
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.navNewsList)),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final split =
-              MediaQuery.orientationOf(context) == Orientation.landscape &&
-              constraints.maxWidth >= 700;
-          final list = ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
-            itemBuilder: (context, index) {
-              final item = items[index];
-              return SampleNewsCard(
-                item: item,
-                controller: controller,
-                compact: split,
-                selected: split && index == _selectedIndex,
-                onTap: split
-                    ? () => setState(() => _selectedIndex = index)
-                    : () => Navigator.pushNamed(
-                        context,
-                        AppRoutes.articleDetail,
-                        arguments: item.article,
+      appBar: AppBar(
+        title: Text(categoryTitle ?? strings.navNewsList),
+        toolbarHeight: 64,
+        actions: [
+          IconButton(
+            tooltip: strings.refreshNews,
+            onPressed: _refresh,
+            icon: SvgPicture.asset('assets/icons/news-refresh.svg'),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: _search,
+                  textInputAction: TextInputAction.search,
+                  maxLength: 90,
+                  onSubmitted: (value) =>
+                      _update(() => _keywords = value.trim()),
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: categoryTitle == null
+                        ? strings.searchNews
+                        : strings.searchInCategory(categoryTitle),
+                    counterText: '',
+                    filled: true,
+                    fillColor: AppTheme.surface,
+                    isDense: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    prefixIcon: IconButton(
+                      tooltip: strings.submitNewsSearch,
+                      onPressed: () {
+                        FocusScope.of(context).unfocus();
+                        _update(() => _keywords = _search.text.trim());
+                      },
+                      icon: SvgPicture.asset('assets/icons/news-search.svg'),
+                    ),
+                    suffixIcon: _search.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: strings.clearNewsSearch,
+                            onPressed: () => _update(() {
+                              _search.clear();
+                              _keywords = '';
+                            }),
+                            icon: SvgPicture.asset(
+                              'assets/icons/news-clear.svg',
+                            ),
+                          ),
+                  ),
+                ),
+                if (showFilters) ...[
+                  const SizedBox(height: 8),
+                  Text(strings.newsCategory, style: _filterLabel),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final entry in categories.entries)
+                          _chip(
+                            entry.value,
+                            selected: _category == entry.key,
+                            onSelected: () =>
+                                _update(() => _category = entry.key),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Text(strings.newsLanguage, style: _filterLabel),
+                  Row(
+                    children: [
+                      for (final language in [null, 'pt', 'en'])
+                        _chip(
+                          language?.toUpperCase() ?? strings.newsAll,
+                          selected: _language == language,
+                          onSelected: () => _update(() => _language = language),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Expanded(
+            child: FutureBuilder<List<FavoriteArticle>>(
+              future: _articles,
+              builder: (context, snapshot) {
+                final loading =
+                    snapshot.connectionState != ConnectionState.done;
+                final showPreviousArticles = _refreshing && snapshot.hasData;
+                if (loading && !showPreviousArticles) {
+                  return Center(
+                    child: CircularProgressIndicator(
+                      semanticsLabel: strings.loadingNews,
+                    ),
+                  );
+                }
+                if (snapshot.hasError) {
+                  return _status(
+                    body: strings.newsError(snapshot.error),
+                    actionLabel: strings.retryNews,
+                    action: _refresh,
+                  );
+                }
+                final articles = snapshot.data!;
+                if (articles.isEmpty) {
+                  return _status(
+                    title: strings.noNews,
+                    body: _keywords.isEmpty
+                        ? null
+                        : strings.noNewsFor(_keywords),
+                    actionLabel: strings.clearNewsFilters,
+                    action: () => _update(() {
+                      _search.clear();
+                      _keywords = '';
+                      _category = null;
+                      _language = null;
+                    }),
+                  );
+                }
+                if (MediaQuery.orientationOf(context) ==
+                    Orientation.landscape) {
+                  return _results(articles, categoryTitle);
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                      child: Text(
+                        strings.newsResults(articles.length),
+                        style: _filterLabel,
                       ),
-              );
-            },
-          );
-          if (!split) return list;
+                    ),
+                    Expanded(child: _results(articles, categoryTitle)),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-          final selected = items[_selectedIndex].article;
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(flex: 10, child: list),
-              Expanded(
-                flex: 11,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(0, 16, 16, 16),
-                  child: Card(
-                    child: ArticleContent(
-                      key: ValueKey(selected.id),
-                      controller: controller,
-                      article: selected,
-                      compact: true,
+  static const _filterLabel = TextStyle(
+    color: AppTheme.onSurfaceVariant,
+    fontSize: 12,
+    fontWeight: FontWeight.w500,
+  );
+
+  Widget _chip(
+    String label, {
+    required bool selected,
+    required VoidCallback onSelected,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        showCheckmark: false,
+        avatar: selected
+            ? SvgPicture.asset('assets/icons/news-selected.svg')
+            : null,
+        backgroundColor: AppTheme.surface,
+        selectedColor: AppTheme.primaryContainer,
+        side: BorderSide(
+          color: selected ? Colors.transparent : AppTheme.outline,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        onSelected: (value) {
+          if (value) onSelected();
+        },
+      ),
+    );
+  }
+
+  Widget _status({
+    String? title,
+    String? body,
+    required String actionLabel,
+    required VoidCallback action,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) => RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Center(
+                child: Card(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                    side: const BorderSide(color: AppTheme.surfaceVariant),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircleAvatar(
+                          radius: 36,
+                          backgroundColor: AppTheme.primaryContainer,
+                          child: SvgPicture.asset(
+                            'assets/icons/news-empty.svg',
+                          ),
+                        ),
+                        if (title != null) ...[
+                          const SizedBox(height: 14),
+                          Text(
+                            title,
+                            style: Theme.of(context).textTheme.titleLarge,
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                        if (body != null) ...[
+                          const SizedBox(height: 12),
+                          Text(body, textAlign: TextAlign.center),
+                        ],
+                        const SizedBox(height: 12),
+                        FilledButton.tonal(
+                          onPressed: action,
+                          child: Text(actionLabel),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
-            ],
-          );
-        },
+            ),
+          ],
+        ),
       ),
     );
+  }
+
+  Widget _results(List<FavoriteArticle> articles, String? categoryTitle) {
+    final controller = widget.controller;
+    final strings = AppStrings(controller.locale);
+    final categoryColor = _categoryColor();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final split =
+            MediaQuery.orientationOf(context) == Orientation.landscape &&
+            constraints.maxWidth >= 700;
+        final list = RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView.separated(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            itemCount: articles.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
+            itemBuilder: (context, index) {
+              final article = articles[index];
+              return SampleNewsCard(
+                item: SampleNewsItem(article, strings),
+                category: categoryTitle,
+                categoryColor: categoryColor,
+                controller: controller,
+                compact: split,
+                selected: split && index == _selectedIndex,
+                onTap: () {
+                  if (split) {
+                    setState(() => _selectedIndex = index);
+                  } else {
+                    Navigator.pushNamed(
+                      context,
+                      AppRoutes.articleDetail,
+                      arguments: article,
+                    );
+                  }
+                },
+              );
+            },
+          ),
+        );
+        if (!split) return list;
+
+        final selected = articles[_selectedIndex];
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(flex: 10, child: list),
+            Expanded(
+              flex: 11,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(0, 4, 16, 16),
+                child: Card(
+                  child: ArticleContent(
+                    key: ValueKey(selected.id),
+                    controller: controller,
+                    article: selected,
+                    compact: true,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Color _categoryColor() {
+    switch (_category) {
+      case 'technology':
+        return AppTheme.catTechnology;
+      case 'sports':
+        return AppTheme.catSports;
+      case 'business':
+        return AppTheme.catBusiness;
+      default:
+        return AppTheme.primary;
+    }
   }
 }

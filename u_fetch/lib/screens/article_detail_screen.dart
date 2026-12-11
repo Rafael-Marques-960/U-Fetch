@@ -77,6 +77,7 @@ class ArticleContent extends StatelessWidget {
     final item = SampleNewsItem(article, strings);
     final category = item.categoryLabel(strings);
     final metadata = item.meta(context);
+    final imageUrl = article.imageUrl;
     final url = Uri.tryParse(article.url);
     final originalButton =
         url != null &&
@@ -134,16 +135,32 @@ class ArticleContent extends StatelessWidget {
                   CategoryBadge(label: category, color: item.categoryColor),
                 Expanded(
                   child: Center(
-                    child: article.imageUrl == null
+                    child: imageUrl == null
                         ? _heroIcon(item)
                         : Image.network(
-                            article.imageUrl!,
+                            imageUrl,
                             fit: BoxFit.contain,
+                            webHtmlElementStrategy:
+                                WebHtmlElementStrategy.fallback,
                             errorBuilder: (_, _, _) => _heroIcon(item),
                           ),
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (compact && imageUrl != null) ...[
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.network(
+              imageUrl,
+              height: 140,
+              fit: BoxFit.cover,
+              webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),
           ),
           const SizedBox(height: 12),

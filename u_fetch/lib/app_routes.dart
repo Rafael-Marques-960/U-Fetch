@@ -6,6 +6,7 @@ import 'screens/article_detail_screen.dart';
 import 'screens/news_list_screen.dart';
 import 'repositories/user_data_repository.dart';
 import 'sample_news.dart';
+import 'services/news_api_service.dart';
 import 'widgets/app_shell.dart';
 
 class AppRoutes {
@@ -16,12 +17,18 @@ class AppRoutes {
   static Route<dynamic> onGenerateRoute(
     RouteSettings settings,
     AppController controller,
+    NewsApiService newsService,
   ) {
     switch (settings.name) {
       case newsList:
+        final category = settings.arguments;
         return MaterialPageRoute(
           settings: settings,
-          builder: (_) => NewsListScreen(controller: controller),
+          builder: (_) => NewsListScreen(
+            controller: controller,
+            service: newsService,
+            initialCategory: category is String ? category : null,
+          ),
         );
       case articleDetail:
         final arguments = settings.arguments;
@@ -37,7 +44,8 @@ class AppRoutes {
       default:
         return MaterialPageRoute(
           settings: settings,
-          builder: (_) => AppShell(controller: controller),
+          builder: (_) =>
+              AppShell(controller: controller, service: newsService),
         );
     }
   }

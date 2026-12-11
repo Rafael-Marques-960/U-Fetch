@@ -47,20 +47,23 @@ class FavoriteButton extends StatelessWidget {
         return;
       }
       final strings = AppStrings(controller.locale);
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: AppTheme.onSurface,
-            content: Text(strings.favoriteRemoved),
-            action: SnackBarAction(
-              label: strings.undo,
-              textColor: AppTheme.primaryContainer,
-              onPressed: () => _updateFavorite(messenger, saved: true),
-            ),
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          persist: false,
+          duration: const Duration(seconds: 4),
+          showCloseIcon: true,
+          closeIconColor: AppTheme.primaryContainer,
+          backgroundColor: AppTheme.onSurface,
+          content: Text(strings.favoriteRemoved),
+          action: SnackBarAction(
+            label: strings.undo,
+            textColor: AppTheme.primaryContainer,
+            onPressed: () => _updateFavorite(messenger, saved: true),
           ),
-        );
+        ),
+      );
     } catch (_) {
       if (!messenger.mounted) return;
       final strings = AppStrings(controller.locale);
@@ -80,6 +83,7 @@ class FavoriteButton extends StatelessWidget {
         final pending = controller.isFavoritePending(article.id);
         final loadState = controller.favoritesLoadState;
         final loadFailed = loadState == FavoritesLoadState.error;
+        final offline = loadState == FavoritesLoadState.offline;
         final canUpdate = loadState == FavoritesLoadState.ready && !pending;
         final VoidCallback? onPressed;
         if (loadFailed) {
@@ -106,6 +110,8 @@ class FavoriteButton extends StatelessWidget {
         final String tooltip;
         if (loadFailed) {
           tooltip = strings.retry;
+        } else if (offline) {
+          tooltip = strings.favoritesOffline;
         } else {
           tooltip = saved ? strings.removeFavorite : strings.saveFavorite;
         }
