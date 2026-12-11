@@ -12,21 +12,30 @@ import 'package:u_fetch/services/news_api_service.dart';
 http.Response _article(String title) => http.Response(
   jsonEncode({
     'articles': [
-      {'title': title},
+      {'title': title, 'url': 'https://news.test/story'},
     ],
   }),
   200,
 );
 
 Future<void> _openList(WidgetTester tester, MockClientHandler handler) async {
-  final controller = AppController(
-    newsApiService: NewsApiService(
-      client: MockClient(handler),
-      apiKey: 'test-key',
-    ),
+  tester.view.physicalSize = const Size(412, 915);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  final controller = AppController();
+  addTearDown(controller.dispose);
+  final client = MockClient(handler);
+  addTearDown(client.close);
+  final service = NewsApiService(
+    client: client,
+    apiKey: 'test-key',
+    minInterval: Duration.zero,
   );
   await tester.pumpWidget(
-    MaterialApp(home: NewsListScreen(controller: controller)),
+    MaterialApp(
+      home: NewsListScreen(controller: controller, service: service),
+    ),
   );
   await tester.pumpAndSettle();
 }
@@ -46,7 +55,10 @@ void main() {
       await tester.tap(find.text('Tecnologia'));
       await tester.pump();
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      await tester.tap(find.text('Economia'));
+      final business = find.widgetWithText(ChoiceChip, 'Economia');
+      await tester.ensureVisible(business);
+      await tester.pump();
+      await tester.tap(business);
       await tester.pumpAndSettle();
       expect(find.text('News: business'), findsOneWidget);
 
@@ -70,12 +82,12 @@ void main() {
       requests.add(request.url);
       return _article('News');
     });
-    final technology = find.widgetWithText(FilterChip, 'Tecnologia');
+    final technology = find.widgetWithText(ChoiceChip, 'Tecnologia');
     await tester.tap(technology);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilterChip, 'PT'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'PT'));
     await tester.pumpAndSettle();
-    expect(tester.widget<FilterChip>(technology).selected, isTrue);
+    expect(tester.widget<ChoiceChip>(technology).selected, isTrue);
     expect(requests.last.queryParameters['category'], 'technology');
 
     await tester.enterText(find.byType(TextField), '  Coimbra  ');
@@ -85,11 +97,11 @@ void main() {
     expect(requests.last.queryParameters, containsPair('q', 'Coimbra'));
     expect(requests.last.queryParameters, containsPair('lang', 'pt'));
     expect(requests.last.queryParameters, isNot(contains('category')));
-    expect(tester.widget<FilterChip>(technology).selected, isFalse);
-    final allCategories = find.widgetWithText(FilterChip, 'Todos').first;
-    expect(tester.widget<FilterChip>(allCategories).selected, isTrue);
+    expect(tester.widget<ChoiceChip>(technology).selected, isFalse);
+    final allCategories = find.widgetWithText(ChoiceChip, 'Todos').first;
+    expect(tester.widget<ChoiceChip>(allCategories).selected, isTrue);
 
-    await tester.tap(find.byIcon(Icons.clear));
+    await tester.tap(find.byTooltip('Limpar pesquisa'));
     await tester.pumpAndSettle();
     expect(requests.last.path, '/api/v4/top-headlines');
     expect(requests.last.queryParameters['category'], 'general');

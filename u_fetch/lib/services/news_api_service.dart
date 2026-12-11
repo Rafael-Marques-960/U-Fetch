@@ -1,240 +1,193 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-import '../idiomas/app_strings.dart';
-import '../models/article.dart';
+import '../models/gnews_article.dart';
+import '../repositories/user_data_repository.dart';
 
-enum NewsApiErrorType {
-  missingApiKey,
-  dailyQuotaExceeded,
+typedef NewsQuery = ({String? category, String? language, String keywords});
+
+enum NewsFailure implements Exception {
+  missingKey,
+  rejectedKey,
+  tooManyRequests,
+  dailyLimit,
   unverifiedEmail,
   accessDenied,
-  rateLimited,
-  noInternet,
-  serviceUnavailable,
-  invalidResponse,
-  unknown,
+  network,
+  unavailable,
 }
 
-class NewsApiException implements Exception {
-  const NewsApiException(this.type, [this.details]);
+class _CachedNews {
+  _CachedNews(this.articles)
+    : expiresAt = DateTime.now().add(const Duration(minutes: 5));
 
-  final NewsApiErrorType type;
-  final String? details;
-
-  String localizedMessage(AppStrings strings) {
-    switch (type) {
-      case NewsApiErrorType.missingApiKey:
-        return strings.errorMissingApiKey;
-      case NewsApiErrorType.dailyQuotaExceeded:
-        return strings.errorDailyQuotaExceeded;
-      case NewsApiErrorType.unverifiedEmail:
-        return strings.errorUnverifiedEmail;
-      case NewsApiErrorType.accessDenied:
-        return strings.errorAccessDenied;
-      case NewsApiErrorType.rateLimited:
-        return strings.errorRateLimited;
-      case NewsApiErrorType.noInternet:
-        return strings.errorNoInternet;
-      case NewsApiErrorType.serviceUnavailable:
-        return strings.errorServiceUnavailable;
-      case NewsApiErrorType.invalidResponse:
-        return strings.errorInvalidResponse;
-      case NewsApiErrorType.unknown:
-        return strings.errorUnknown;
-    }
-  }
-
-  @override
-  String toString() =>
-      'NewsApiException($type${details != null ? ': $details' : ''})';
+  final List<FavoriteArticle> articles;
+  final DateTime expiresAt;
 }
 
-class _CacheEntry {
-  const _CacheEntry(this.articles, this.timestamp, this.requestId);
-
-  final List<Article> articles;
-  final DateTime timestamp;
-  final int requestId;
-}
-
-/// REST client for GNews v4 API.
-///
-/// Configure `GNEWS_API_KEY` in `.env` and run with:
-/// `flutter run --dart-define-from-file=.env`
 class NewsApiService {
-  NewsApiService({http.Client? client, String? apiKey})
-    : _client = client ?? http.Client(),
-      _apiKey = apiKey ?? const String.fromEnvironment('GNEWS_API_KEY');
+  NewsApiService({
+    http.Client? client,
+    String? apiKey,
+    this.minInterval = const Duration(seconds: 1),
+  }) : _client = client ?? http.Client(),
+       _ownsClient = client == null,
+       _apiKey = (apiKey ?? _configuredApiKey()).trim();
 
-  static const _baseHost = 'gnews.io';
-  static const _freePlanMax = 10;
-  static const _timeout = Duration(seconds: 15);
-  static const _cacheTtl = Duration(minutes: 5);
+  static String _configuredApiKey() {
+    if (kIsWeb && !kDebugMode) return '';
+    return const String.fromEnvironment('GNEWS_API_KEY');
+  }
 
   final http.Client _client;
+  final bool _ownsClient;
   final String _apiKey;
-  final Map<String, _CacheEntry> _cache = {};
-  int _requestSequence = 0;
+  final Duration minInterval;
+  DateTime _nextRequestAt = DateTime.now();
+  final _cache = <NewsQuery, _CachedNews>{};
+  final _pending = <NewsQuery, Future<List<FavoriteArticle>>>{};
 
-  bool get hasApiKey =>
-      _apiKey.trim().isNotEmpty && _apiKey.trim() != 'your_gnews_api_key_here';
-
-  static String _articleLimit(int max) => max.clamp(1, _freePlanMax).toString();
-
-  Future<List<Article>> fetchTopHeadlines({
-    String category = 'general',
-    String? language,
-    int max = _freePlanMax,
-    bool forceRefresh = false,
-  }) {
-    final queryParams = <String, String>{
-      'category': category,
-      'max': _articleLimit(max),
-      if (language != null && language.isNotEmpty) 'lang': language,
-    };
-
-    return _fetchArticles(
-      path: '/api/v4/top-headlines',
-      queryParams: queryParams,
-      category: category,
-      language: language,
-      forceRefresh: forceRefresh,
-    );
-  }
-
-  Future<List<Article>> searchArticles({
-    required String query,
-    String? language,
-    int max = _freePlanMax,
-    bool forceRefresh = false,
-  }) {
-    final trimmedQuery = query.trim();
-    if (trimmedQuery.isEmpty) {
-      return fetchTopHeadlines(
-        language: language,
-        max: max,
-        forceRefresh: forceRefresh,
-      );
-    }
-
-    final queryParams = <String, String>{
-      'q': trimmedQuery,
-      'max': _articleLimit(max),
-      if (language != null && language.isNotEmpty) 'lang': language,
-    };
-
-    return _fetchArticles(
-      path: '/api/v4/search',
-      queryParams: queryParams,
-      language: language,
-      forceRefresh: forceRefresh,
-    );
-  }
-
-  Future<List<Article>> _fetchArticles({
-    required String path,
-    required Map<String, String> queryParams,
-    String? category,
-    String? language,
-    bool forceRefresh = false,
+  Future<List<FavoriteArticle>> load(
+    NewsQuery query, {
+    bool refresh = false,
   }) async {
-    if (!hasApiKey) {
-      throw const NewsApiException(NewsApiErrorType.missingApiKey);
+    final keywords = _formatKeywords(query.keywords);
+    final normalizedQuery = (
+      category: keywords.isEmpty ? query.category : null,
+      language: query.language,
+      keywords: keywords,
+    );
+    final pending = _pending[normalizedQuery];
+    if (pending != null) return pending;
+
+    final cached = _cache[normalizedQuery];
+    if (!refresh &&
+        cached != null &&
+        cached.expiresAt.isAfter(DateTime.now())) {
+      return cached.articles;
     }
 
-    final cacheKey =
-        '$path?${queryParams.entries.map((e) => '${e.key}=${e.value}').join('&')}';
-    if (!forceRefresh) {
-      final cached = _cache[cacheKey];
-      if (cached != null &&
-          DateTime.now().difference(cached.timestamp) < _cacheTtl) {
-        return cached.articles;
+    final request = _fetch(normalizedQuery);
+    _pending[normalizedQuery] = request;
+    try {
+      final articles = await request;
+      _cache.remove(normalizedQuery);
+      if (_cache.length >= 32) _cache.remove(_cache.keys.first);
+      _cache[normalizedQuery] = _CachedNews(articles);
+      return articles;
+    } finally {
+      _pending.remove(normalizedQuery);
+    }
+  }
+
+  static final _wordPattern = RegExp(r'^[\p{L}\p{N}]+$', unicode: true);
+
+  static String _formatKeywords(String keywords) {
+    final formatted = <String>[];
+    for (final word in keywords.trim().split(RegExp(r'\s+'))) {
+      final clean = word.replaceAll('"', '').replaceAll(r'\', '');
+      if (clean.isEmpty) continue;
+
+      if (_wordPattern.hasMatch(clean) &&
+          !const {'AND', 'OR', 'NOT'}.contains(clean)) {
+        formatted.add(clean);
+      } else {
+        formatted.add('"$clean"');
       }
     }
+    return formatted.join(' ');
+  }
 
-    final uri = Uri.https(_baseHost, path, {
-      ...queryParams,
-      'apikey': _apiKey.trim(),
+  Future<List<FavoriteArticle>> _fetch(NewsQuery query) async {
+    if (_apiKey.isEmpty || _apiKey == 'your_gnews_api_key_here') {
+      throw NewsFailure.missingKey;
+    }
+
+    final category = query.category;
+    final isSearch = query.keywords.isNotEmpty;
+    final endpoint = isSearch ? 'search' : 'top-headlines';
+    final uri = Uri.https('gnews.io', '/api/v4/$endpoint', {
+      if (!isSearch) 'category': category ?? 'general',
+      'lang': ?query.language,
+      if (query.language == 'pt') 'country': 'pt',
+      if (query.keywords.isNotEmpty) 'q': query.keywords,
+      'max': '10',
+      'nullable': 'description,content,image',
+      if (kIsWeb) 'apikey': _apiKey,
     });
 
-    final requestId = ++_requestSequence;
-    final http.Response response;
+    await _waitTurn();
     try {
-      response = await _client.get(uri).timeout(_timeout);
-    } on SocketException catch (e) {
-      throw NewsApiException(NewsApiErrorType.noInternet, e.message);
-    } on TimeoutException catch (e) {
-      throw NewsApiException(NewsApiErrorType.noInternet, e.message);
-    } on http.ClientException catch (e) {
-      throw NewsApiException(NewsApiErrorType.noInternet, e.message);
-    } catch (e) {
-      throw NewsApiException(NewsApiErrorType.unknown, e.toString());
-    }
-
-    if (response.statusCode != 200) {
-      final type = switch (response.statusCode) {
-        401 => NewsApiErrorType.missingApiKey,
-        403 => _forbiddenError(response),
-        429 => NewsApiErrorType.rateLimited,
-        _ => NewsApiErrorType.serviceUnavailable,
-      };
-      throw NewsApiException(type, 'HTTP ${response.statusCode}');
-    }
-
-    try {
-      final decoded = jsonDecode(response.body);
-      if (decoded is! Map<String, dynamic> || decoded['articles'] is! List) {
-        throw const NewsApiException(
-          NewsApiErrorType.invalidResponse,
-          'Missing articles array',
-        );
+      final response = await _client
+          .get(uri, headers: {if (!kIsWeb) 'X-Api-Key': _apiKey})
+          .timeout(const Duration(seconds: 12));
+      switch (response.statusCode) {
+        case 400:
+          if (!RegExp(r'^[0-9a-f]{32}$').hasMatch(_apiKey)) {
+            throw NewsFailure.rejectedKey;
+          }
+          throw NewsFailure.unavailable;
+        case 401:
+          throw NewsFailure.rejectedKey;
+        case 403:
+          throw _forbiddenFailure(response);
+        case 429:
+          throw NewsFailure.tooManyRequests;
+        case 200:
+          break;
+        default:
+          throw NewsFailure.unavailable;
       }
 
-      final rawArticles = decoded['articles'] as List<dynamic>;
-      final articles = rawArticles
-          .whereType<Map<String, dynamic>>()
-          .map(
-            (item) =>
-                Article.fromJson(item, category: category, language: language),
-          )
-          .where((article) => article.title.isNotEmpty)
-          .toList(growable: false);
-
-      // Only compare requests for the same endpoint and filters.
-      final previous = _cache[cacheKey];
-      if (previous == null || requestId > previous.requestId) {
-        _cache[cacheKey] = _CacheEntry(articles, DateTime.now(), requestId);
+      final result = jsonDecode(utf8.decode(response.bodyBytes));
+      if (result is! Map<String, dynamic> || result['articles'] is! List) {
+        throw NewsFailure.unavailable;
       }
-      return articles;
-    } on NewsApiException {
-      rethrow;
-    } on FormatException catch (e) {
-      throw NewsApiException(NewsApiErrorType.invalidResponse, e.message);
-    } catch (e) {
-      throw NewsApiException(NewsApiErrorType.invalidResponse, e.toString());
+      final entries = result['articles'] as List;
+      final articles = <String, FavoriteArticle>{};
+      for (final entry in entries) {
+        if (entry is! Map<String, dynamic>) continue;
+        final article = GNewsArticle.tryParse(entry);
+        if (article != null) articles.putIfAbsent(article.id, () => article);
+      }
+      if (entries.isNotEmpty && articles.isEmpty) throw NewsFailure.unavailable;
+      return List.unmodifiable(articles.values);
+    } on http.ClientException {
+      throw NewsFailure.network;
+    } on TimeoutException {
+      throw NewsFailure.network;
+    } on FormatException {
+      throw NewsFailure.unavailable;
     }
   }
 
-  // GNews uses HTTP 403 for both exhausted quotas and unverified accounts.
-  static NewsApiErrorType _forbiddenError(http.Response response) {
+  static NewsFailure _forbiddenFailure(http.Response response) {
     final message = utf8
         .decode(response.bodyBytes, allowMalformed: true)
         .toLowerCase();
     if (message.contains('quota') ||
         (message.contains('limit') &&
             (message.contains('daily') || message.contains('per day')))) {
-      return NewsApiErrorType.dailyQuotaExceeded;
+      return NewsFailure.dailyLimit;
     }
     if (message.contains('verif') &&
         (message.contains('email') || message.contains('e-mail'))) {
-      return NewsApiErrorType.unverifiedEmail;
+      return NewsFailure.unverifiedEmail;
     }
-    return NewsApiErrorType.accessDenied;
+    return NewsFailure.accessDenied;
   }
 
-  void clearCache() => _cache.clear();
+  Future<void> _waitTurn() async {
+    final now = DateTime.now();
+    final start = _nextRequestAt.isAfter(now) ? _nextRequestAt : now;
+    _nextRequestAt = start.add(minInterval);
+    if (start.isAfter(now)) await Future.delayed(start.difference(now));
+  }
+
+  void close() {
+    if (_ownsClient) _client.close();
+  }
 }

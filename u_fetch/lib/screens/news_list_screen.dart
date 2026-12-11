@@ -1,375 +1,447 @@
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_routes.dart';
 import '../controllers/app_controller.dart';
 import '../idiomas/app_strings.dart';
-import '../models/article.dart';
+import '../repositories/user_data_repository.dart';
 import '../services/news_api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/news_error_icon.dart';
 import '../widgets/sample_news_card.dart';
+import 'article_detail_screen.dart';
 
 class NewsListScreen extends StatefulWidget {
   const NewsListScreen({
     super.key,
     required this.controller,
-    this.initialCategory = 'all',
+    required this.service,
+    this.initialCategory,
   });
 
   final AppController controller;
-  final String initialCategory;
+  final NewsApiService service;
+  final String? initialCategory;
 
   @override
   State<NewsListScreen> createState() => _NewsListScreenState();
 }
 
 class _NewsListScreenState extends State<NewsListScreen> {
-  final TextEditingController _searchController = TextEditingController();
-  // Keep the search field focused when the header switches between slivers.
-  final _filtersKey = GlobalKey();
-  late String _selectedCategory;
-  String _selectedLanguage = 'all';
-  int _latestRequestId = 0;
-  List<Article> _articles = const [];
-  bool _loading = true;
-  Object? _error;
+  final _search = TextEditingController();
+  late String? _category = widget.initialCategory;
+  String? _language;
+  String _keywords = '';
+  int _selectedIndex = 0;
+  bool _refreshing = false;
+  late Future<List<FavoriteArticle>> _articles = _load();
 
-  @override
-  void initState() {
-    super.initState();
-    _selectedCategory = widget.initialCategory;
-    _searchController.addListener(() {
-      if (mounted) setState(() {});
+  Future<List<FavoriteArticle>> _load({bool refresh = false}) {
+    final request = widget.service.load((
+      category: _category,
+      language: _language,
+      keywords: _keywords,
+    ), refresh: refresh);
+    request.ignore(); // FutureBuilder observes the result on the next frame.
+    return request;
+  }
+
+  void _searchFor(String value) {
+    _update(() {
+      _keywords = value.trim();
+      if (_keywords.isNotEmpty) _category = null;
     });
-    _fetchNews();
+  }
+
+  void _update(VoidCallback update) {
+    setState(() {
+      update();
+      _reload();
+    });
+  }
+
+  void _reload({bool refresh = false}) {
+    _selectedIndex = 0;
+    _refreshing = refresh;
+    _articles = _load(refresh: refresh);
+  }
+
+  Future<void> _refresh() async {
+    setState(() => _reload(refresh: true));
+    try {
+      await _articles;
+    } on NewsFailure {
+      return;
+    }
   }
 
   @override
   void dispose() {
-    _searchController.dispose();
+    _search.dispose();
     super.dispose();
-  }
-
-  Future<void> _fetchNews({bool forceRefresh = false}) async {
-    final requestId = ++_latestRequestId;
-    final query = _searchController.text.trim();
-    setState(() {
-      // GNews supports categories only for top headlines.
-      if (query.isNotEmpty) _selectedCategory = 'all';
-      _loading = true;
-      _error = null;
-    });
-
-    try {
-      final languageParam = _selectedLanguage == 'all'
-          ? null
-          : _selectedLanguage;
-      final categoryParam = _selectedCategory == 'all'
-          ? 'general'
-          : _selectedCategory;
-
-      final results = query.isNotEmpty
-          ? await widget.controller.newsApiService.searchArticles(
-              query: query,
-              language: languageParam,
-              forceRefresh: forceRefresh,
-            )
-          : await widget.controller.newsApiService.fetchTopHeadlines(
-              category: categoryParam,
-              language: languageParam,
-              forceRefresh: forceRefresh,
-            );
-      if (!mounted || requestId != _latestRequestId) return;
-      setState(() {
-        _articles = results;
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted || requestId != _latestRequestId) return;
-      setState(() {
-        _error = e;
-        _loading = false;
-      });
-    }
-  }
-
-  void _clearFilters() {
-    _searchController.clear();
-    setState(() {
-      _selectedCategory = 'all';
-      _selectedLanguage = 'all';
-    });
-    _fetchNews(forceRefresh: true);
   }
 
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings(widget.controller.locale);
+    final categories = <String?, String>{
+      null: strings.newsAll,
+      'technology': strings.catTech,
+      'sports': strings.catSports,
+      'business': strings.catBusiness,
+      'world': strings.ptEn('Mundo', 'World'),
+      'nation': strings.ptEn('País', 'Nation'),
+      'entertainment': strings.ptEn('Entretenimento', 'Entertainment'),
+      'science': strings.ptEn('Ciência', 'Science'),
+      'health': strings.ptEn('Saúde', 'Health'),
+    };
+    final categoryTitle = _category == null ? null : categories[_category];
+    final showFilters =
+        MediaQuery.viewInsetsOf(context).bottom == 0 ||
+        MediaQuery.orientationOf(context) == Orientation.portrait;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(strings.navNewsList),
+        title: Text(categoryTitle ?? strings.navNewsList),
+        toolbarHeight: showFilters ? 64 : 48,
         actions: [
           IconButton(
-            tooltip: strings.refresh,
-            onPressed: () => _fetchNews(forceRefresh: true),
-            icon: const Icon(Icons.refresh),
+            tooltip: strings.refreshNews,
+            onPressed: _refresh,
+            icon: SvgPicture.asset('assets/icons/news-refresh.svg'),
           ),
         ],
       ),
-      body: OrientationBuilder(
-        builder: (context, orientation) {
-          final filters = _buildFilters(strings);
-          return RefreshIndicator(
-            onRefresh: () => _fetchNews(forceRefresh: true),
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              slivers: [
-                if (orientation == Orientation.portrait)
-                  PinnedHeaderSliver(child: filters)
-                else
-                  SliverToBoxAdapter(child: filters),
-                _buildResults(strings),
-              ],
+      body: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: constraints.maxHeight * (showFilters ? 0.65 : 1),
+              ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextField(
+                      controller: _search,
+                      textInputAction: TextInputAction.search,
+                      maxLength: 90,
+                      onSubmitted: _searchFor,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        hintText: strings.searchNews,
+                        counterText: '',
+                        filled: true,
+                        fillColor: AppTheme.surface,
+                        isDense: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        prefixIcon: IconButton(
+                          tooltip: strings.submitNewsSearch,
+                          onPressed: () {
+                            FocusScope.of(context).unfocus();
+                            _searchFor(_search.text);
+                          },
+                          icon: SvgPicture.asset(
+                            'assets/icons/news-search.svg',
+                          ),
+                        ),
+                        suffixIcon: _search.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: strings.clearNewsSearch,
+                                onPressed: () => _update(() {
+                                  _search.clear();
+                                  _keywords = '';
+                                }),
+                                icon: SvgPicture.asset(
+                                  'assets/icons/news-clear.svg',
+                                ),
+                              ),
+                      ),
+                    ),
+                    if (showFilters) ...[
+                      const SizedBox(height: 8),
+                      Text(strings.newsCategory, style: _filterLabel),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (final entry in categories.entries)
+                              _chip(
+                                entry.value,
+                                selected: _category == entry.key,
+                                onSelected: () => _update(() {
+                                  _search.clear();
+                                  _keywords = '';
+                                  _category = entry.key;
+                                }),
+                              ),
+                          ],
+                        ),
+                      ),
+                      Text(strings.newsLanguage, style: _filterLabel),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (final language in [null, 'pt', 'en'])
+                              _chip(
+                                language?.toUpperCase() ?? strings.newsAll,
+                                selected: _language == language,
+                                onSelected: () =>
+                                    _update(() => _language = language),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
-          );
+            Expanded(
+              child: FutureBuilder<List<FavoriteArticle>>(
+                future: _articles,
+                builder: (context, snapshot) {
+                  final loading =
+                      snapshot.connectionState != ConnectionState.done;
+                  final showPreviousArticles = _refreshing && snapshot.hasData;
+                  if (loading && !showPreviousArticles) {
+                    return Center(
+                      child: CircularProgressIndicator(
+                        semanticsLabel: strings.loadingNews,
+                      ),
+                    );
+                  }
+                  if (snapshot.hasError) {
+                    return _status(
+                      errorIcon: newsErrorIcon(snapshot.error),
+                      body: strings.newsError(snapshot.error),
+                      actionLabel: strings.retryNews,
+                      action: _refresh,
+                    );
+                  }
+                  final articles = snapshot.data!;
+                  if (articles.isEmpty) {
+                    return _status(
+                      title: strings.noNews,
+                      body: _keywords.isEmpty
+                          ? null
+                          : strings.noNewsFor(_keywords),
+                      actionLabel: strings.clearNewsFilters,
+                      action: () => _update(() {
+                        _search.clear();
+                        _keywords = '';
+                        _category = null;
+                        _language = null;
+                      }),
+                    );
+                  }
+                  if (MediaQuery.orientationOf(context) ==
+                      Orientation.landscape) {
+                    return _results(articles, categoryTitle);
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                        child: Text(
+                          strings.newsResults(articles.length),
+                          style: _filterLabel,
+                        ),
+                      ),
+                      Expanded(child: _results(articles, categoryTitle)),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static const _filterLabel = TextStyle(
+    color: AppTheme.onSurfaceVariant,
+    fontSize: 12,
+    fontWeight: FontWeight.w500,
+  );
+
+  Widget _chip(
+    String label, {
+    required bool selected,
+    required VoidCallback onSelected,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        showCheckmark: false,
+        avatar: selected
+            ? SvgPicture.asset('assets/icons/news-selected.svg')
+            : null,
+        backgroundColor: AppTheme.surface,
+        selectedColor: AppTheme.primaryContainer,
+        side: BorderSide(
+          color: selected ? Colors.transparent : AppTheme.outline,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        onSelected: (value) {
+          if (value) onSelected();
         },
       ),
     );
   }
 
-  Widget _buildFilters(AppStrings strings) {
-    final categories = [
-      ('all', strings.allOption),
-      ('technology', strings.catTech),
-      ('business', strings.catBusiness),
-      ('sports', strings.catSports),
-      ('science', strings.ptEn('Ciência', 'Science')),
-      ('world', strings.ptEn('Mundo', 'World')),
-    ];
-    final languages = [('all', strings.allOption), ('pt', 'PT'), ('en', 'EN')];
-
-    return Material(
-      key: _filtersKey,
-      color: AppTheme.background,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: TextField(
-              controller: _searchController,
-              textInputAction: TextInputAction.search,
-              onSubmitted: (_) => _fetchNews(forceRefresh: true),
-              decoration: InputDecoration(
-                hintText: strings.searchHint,
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: AppTheme.surface,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppTheme.outline),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppTheme.outline),
-                ),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        tooltip: strings.clearSearch,
-                        onPressed: () {
-                          _searchController.clear();
-                          _fetchNews(forceRefresh: true);
-                        },
-                        icon: const Icon(Icons.clear),
-                      )
-                    : null,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              strings.categoryLabel,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: AppTheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          SizedBox(
-            height: 36,
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              scrollDirection: Axis.horizontal,
-              itemCount: categories.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (_, index) {
-                final (id, label) = categories[index];
-                return FilterChip(
-                  selected: _selectedCategory == id,
-                  label: Text(label),
-                  selectedColor: AppTheme.primaryContainer,
-                  onSelected: (_) {
-                    _searchController.clear();
-                    setState(() => _selectedCategory = id);
-                    _fetchNews();
-                  },
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              strings.languageLabel,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: AppTheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          SizedBox(
-            height: 36,
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              scrollDirection: Axis.horizontal,
-              itemCount: languages.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (_, index) {
-                final (id, label) = languages[index];
-                return FilterChip(
-                  selected: _selectedLanguage == id,
-                  label: Text(label),
-                  selectedColor: AppTheme.primaryContainer,
-                  onSelected: (_) {
-                    setState(() => _selectedLanguage = id);
-                    _fetchNews();
-                  },
-                );
-              },
-            ),
-          ),
-          if (!_loading && _error == null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-              child: Text(
-                strings.resultsCount(_articles.length),
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: AppTheme.onSurfaceVariant,
+  Widget _status({
+    String? title,
+    String? body,
+    IconData? errorIcon,
+    required String actionLabel,
+    required VoidCallback action,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) => RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Center(
+                child: Card(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                    side: const BorderSide(color: AppTheme.surfaceVariant),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircleAvatar(
+                          radius: 36,
+                          backgroundColor: AppTheme.primaryContainer,
+                          child: errorIcon == null
+                              ? SvgPicture.asset('assets/icons/news-empty.svg')
+                              : Icon(errorIcon, color: AppTheme.primary),
+                        ),
+                        if (title != null) ...[
+                          const SizedBox(height: 14),
+                          Text(
+                            title,
+                            style: Theme.of(context).textTheme.titleLarge,
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                        if (body != null) ...[
+                          const SizedBox(height: 12),
+                          Text(body, textAlign: TextAlign.center),
+                        ],
+                        const SizedBox(height: 12),
+                        FilledButton.tonal(
+                          onPressed: action,
+                          child: Text(actionLabel),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildResults(AppStrings strings) {
-    if (_loading) {
-      return const SliverFillRemaining(
-        hasScrollBody: false,
-        child: Center(child: CircularProgressIndicator()),
-      );
-    }
+  Widget _results(List<FavoriteArticle> articles, String? categoryTitle) {
+    final controller = widget.controller;
+    final strings = AppStrings(controller.locale);
+    final categoryColor = _categoryColor();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final split =
+            MediaQuery.orientationOf(context) == Orientation.landscape &&
+            constraints.maxWidth >= 700 &&
+            constraints.maxHeight >= 120 &&
+            MediaQuery.viewInsetsOf(context).bottom == 0;
+        final list = RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView.separated(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            itemCount: articles.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
+            itemBuilder: (context, index) {
+              final article = articles[index];
+              return SampleNewsCard(
+                item: SampleNewsItem(article, strings),
+                category: categoryTitle,
+                categoryColor: categoryColor,
+                controller: controller,
+                compact: split,
+                selected: split && index == _selectedIndex,
+                onTap: () {
+                  if (split) {
+                    setState(() => _selectedIndex = index);
+                  } else {
+                    Navigator.pushNamed(
+                      context,
+                      AppRoutes.articleDetail,
+                      arguments: article,
+                    );
+                  }
+                },
+              );
+            },
+          ),
+        );
+        if (!split) return list;
 
-    if (_error != null) {
-      final message = _error is NewsApiException
-          ? (_error as NewsApiException).localizedMessage(strings)
-          : strings.errorUnknown;
-      return _messageSliver([
-        const SizedBox(height: 32),
-        Icon(newsErrorIcon(_error), size: 48, color: AppTheme.primary),
-        const SizedBox(height: 12),
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w500,
-            color: AppTheme.onSurface,
-          ),
-        ),
-        const SizedBox(height: 16),
-        Center(
-          child: FilledButton.icon(
-            onPressed: () => _fetchNews(forceRefresh: true),
-            icon: const Icon(Icons.refresh),
-            label: Text(strings.retry),
-          ),
-        ),
-      ]);
-    }
-
-    if (_articles.isEmpty) {
-      return _messageSliver([
-        const SizedBox(height: 32),
-        const Icon(
-          Icons.search_off_outlined,
-          size: 48,
-          color: AppTheme.primary,
-        ),
-        const SizedBox(height: 12),
-        Text(
-          strings.noResults,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: AppTheme.onSurface,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          strings.tryAnotherFilter,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: AppTheme.onSurfaceVariant),
-        ),
-        const SizedBox(height: 16),
-        Center(
-          child: OutlinedButton.icon(
-            onPressed: _clearFilters,
-            icon: const Icon(Icons.clear_all),
-            label: Text(strings.clearFilters),
-          ),
-        ),
-      ]);
-    }
-
-    return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-      sliver: SliverList.separated(
-        itemCount: _articles.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 8),
-        itemBuilder: (context, index) {
-          final article = _articles[index];
-          return ArticleCard(
-            article: article,
-            strings: strings,
-            onTap: () => Navigator.pushNamed(
-              context,
-              AppRoutes.articleDetail,
-              arguments: article,
+        final selected = articles[_selectedIndex];
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(flex: 10, child: list),
+            Expanded(
+              flex: 11,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(0, 4, 16, 16),
+                child: Card(
+                  child: ArticleContent(
+                    key: ValueKey(selected.id),
+                    controller: controller,
+                    article: selected,
+                    compact: true,
+                  ),
+                ),
+              ),
             ),
-          );
-        },
-      ),
+          ],
+        );
+      },
     );
   }
 
-  Widget _messageSliver(List<Widget> children) {
-    return SliverPadding(
-      padding: const EdgeInsets.all(24),
-      sliver: SliverList.list(children: children),
-    );
+  Color _categoryColor() {
+    switch (_category) {
+      case 'technology':
+        return AppTheme.catTechnology;
+      case 'sports':
+        return AppTheme.catSports;
+      case 'business':
+        return AppTheme.catBusiness;
+      default:
+        return AppTheme.primary;
+    }
   }
 }

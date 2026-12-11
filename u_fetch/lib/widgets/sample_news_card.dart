@@ -1,56 +1,95 @@
-import 'package:intl/intl.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../controllers/app_controller.dart';
 import '../idiomas/app_strings.dart';
-import '../models/article.dart';
+import '../repositories/user_data_repository.dart';
+import '../sample_news.dart';
 import '../theme/app_theme.dart';
+import 'favorite_button.dart';
 
-(String label, Color color, IconData icon) categoryStyle(
-  String? categoryId,
-  AppStrings strings,
-) {
-  switch (categoryId) {
-    case 'technology':
-      return (strings.catTech, AppTheme.catTechnology, Icons.memory_outlined);
-    case 'business':
-      return (
-        strings.catBusiness,
-        AppTheme.catBusiness,
-        Icons.trending_up_rounded,
-      );
-    case 'sports':
-      return (
-        strings.catSports,
-        AppTheme.catSports,
-        Icons.emoji_events_outlined,
-      );
-    case 'science':
-      return (
-        strings.ptEn('Ciência', 'Science'),
-        AppTheme.catTechnology,
-        Icons.science_outlined,
-      );
-    case 'world':
-      return (
-        strings.ptEn('Mundo', 'World'),
-        AppTheme.primary,
-        Icons.public,
-      );
-    default:
-      return (
-        strings.ptEn('Geral', 'General'),
-        AppTheme.primary,
-        Icons.newspaper_outlined,
-      );
+class SampleNewsItem {
+  static final _gnewsTruncation = RegExp(
+    r'\s*(?:\.{3}|…)?\s*\[\d+\s+chars\]\s*$',
+  );
+
+  const SampleNewsItem._({
+    required this.article,
+    required this.sample,
+    required this.title,
+    required this.summary,
+    required this.content,
+  });
+
+  factory SampleNewsItem(FavoriteArticle article, AppStrings strings) {
+    final sample = SampleNews.byId(article.id);
+    final pt = sample?.article(const AppStrings(Locale('pt')));
+    final en = sample?.article(const AppStrings(Locale('en')));
+    final localized = sample?.article(strings);
+
+    String translate(
+      String? stored,
+      String? pt,
+      String? en,
+      String? localized,
+    ) {
+      if (stored != null && (stored == pt || stored == en)) {
+        return localized ?? stored;
+      }
+      return stored ?? '';
+    }
+
+    return SampleNewsItem._(
+      article: article,
+      sample: sample,
+      title: translate(article.title, pt?.title, en?.title, localized?.title),
+      summary: translate(
+        article.description,
+        pt?.description,
+        en?.description,
+        localized?.description,
+      ),
+      content: translate(
+        article.content,
+        pt?.content,
+        en?.content,
+        localized?.content,
+      ).replaceFirst(_gnewsTruncation, '…'),
+    );
+  }
+
+  final FavoriteArticle article;
+  final SampleNews? sample;
+  final String title;
+  final String summary;
+  final String content;
+
+  String? categoryLabel(AppStrings strings) => switch (sample) {
+    SampleNews.quantum => strings.catTech,
+    SampleNews.exports => strings.catBusiness,
+    SampleNews.football => strings.catSports,
+    null => null,
+  };
+
+  Color get categoryColor => sample?.color ?? AppTheme.primary;
+  IconData get icon => sample?.icon ?? Icons.newspaper_outlined;
+
+  String meta(BuildContext context) {
+    final strings = AppStrings(Localizations.localeOf(context));
+    final material = MaterialLocalizations.of(context);
+    final date = article.publishedAt?.toLocal();
+    final author = article.author;
+    return [
+      ?article.sourceName,
+      if (author != null && author.isNotEmpty) strings.authorByline(author),
+      if (date != null)
+        '${material.formatShortDate(date)}, ${material.formatTimeOfDay(TimeOfDay.fromDateTime(date))}',
+    ].where((value) => value.isNotEmpty).join(' · ');
   }
 }
 
 class CategoryBadge extends StatelessWidget {
-  const CategoryBadge({
-    super.key,
-    required this.label,
-    required this.color,
-  });
+  const CategoryBadge({super.key, required this.label, required this.color});
 
   final String label;
   final Color color;
@@ -76,62 +115,117 @@ class CategoryBadge extends StatelessWidget {
   }
 }
 
-class ArticleCard extends StatelessWidget {
-  const ArticleCard({
+class SampleNewsCard extends StatelessWidget {
+  const SampleNewsCard({
     super.key,
-    required this.article,
-    required this.strings,
+    required this.item,
     required this.onTap,
+    required this.controller,
+    this.selected = false,
+    this.compact = false,
+    this.inFavorites = false,
+    this.category,
+    this.categoryColor,
   });
 
-  final Article article;
-  final AppStrings strings;
+  final AppController controller;
+  final SampleNewsItem item;
   final VoidCallback onTap;
+  final bool selected;
+  final bool compact;
+  final bool inFavorites;
+  final String? category;
+  final Color? categoryColor;
 
   @override
   Widget build(BuildContext context) {
-    final (catLabel, catColor, catIcon) = categoryStyle(article.category, strings);
-    final formattedDate = article.publishedAt != null
-        ? DateFormat.yMMMd().add_Hm().format(article.publishedAt!)
-        : '';
-    final meta = formattedDate.isEmpty
-        ? article.sourceName
-        : '${article.sourceName} · $formattedDate';
-
+    final strings = AppStrings(controller.locale);
+    final category = this.category ?? item.categoryLabel(strings);
+    final categoryColor = this.categoryColor ?? item.categoryColor;
+    final imageUrl = item.article.imageUrl;
+    final metadata = item.meta(context);
     return Card(
+      color: selected ? AppTheme.primaryContainer : null,
+      shape: selected
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: const BorderSide(color: AppTheme.primary, width: 1.5),
+            )
+          : null,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          padding: const EdgeInsets.all(12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _ArticleThumb(
-                imageUrl: article.imageUrl,
-                fallbackColor: catColor,
-                fallbackIcon: catIcon,
-              ),
-              const SizedBox(width: 12),
+              if (!compact) ...[
+                Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    color: categoryColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.antiAlias,
+                  child: imageUrl != null
+                      ? SizedBox.expand(
+                          child: Image.network(
+                            imageUrl,
+                            fit: BoxFit.cover,
+                            webHtmlElementStrategy:
+                                WebHtmlElementStrategy.fallback,
+                            errorBuilder: (_, _, _) =>
+                                Icon(item.icon, size: 30, color: categoryColor),
+                          ),
+                        )
+                      : switch (item.sample) {
+                          SampleNews.exports => SvgPicture.asset(
+                            'assets/icons/category-business.svg',
+                          ),
+                          SampleNews.football => SvgPicture.asset(
+                            'assets/icons/category-sports.svg',
+                          ),
+                          _ => Icon(item.icon, size: 30, color: categoryColor),
+                        },
+                ),
+                const SizedBox(width: 10),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        CategoryBadge(label: catLabel, color: catColor),
-                        const Spacer(),
-                        const Icon(
-                          Icons.bookmark_border,
-                          size: 20,
-                          color: AppTheme.onSurfaceVariant,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
+                    if (category != null) ...[
+                      if (compact)
+                        Row(
+                          children: [
+                            CategoryBadge(
+                              label: category,
+                              color: categoryColor,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                metadata,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.end,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppTheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        CategoryBadge(label: category, color: categoryColor),
+                      const SizedBox(height: 4),
+                    ],
                     Text(
-                      article.title,
+                      item.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -141,27 +235,27 @@ class ArticleCard extends StatelessWidget {
                         color: AppTheme.onSurface,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      meta,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        height: 16 / 12,
-                        color: AppTheme.onSurfaceVariant,
-                      ),
-                    ),
-                    if (article.description.isNotEmpty) ...[
+                    if (metadata.isNotEmpty &&
+                        (!compact || category == null)) ...[
                       const SizedBox(height: 4),
                       Text(
-                        article.description,
+                        metadata,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          height: 16 / 12,
+                          color: AppTheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    if (item.summary.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        item.summary,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 13,
-                          fontWeight: FontWeight.w400,
                           height: 18 / 13,
                           color: AppTheme.onSurfaceVariant,
                         ),
@@ -170,53 +264,17 @@ class ArticleCard extends StatelessWidget {
                   ],
                 ),
               ),
+              if (!compact)
+                FavoriteButton(
+                  controller: controller,
+                  article: item.article,
+                  variant: inFavorites
+                      ? FavoriteButtonVariant.favoritesBookmark
+                      : FavoriteButtonVariant.cardBookmark,
+                ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ArticleThumb extends StatelessWidget {
-  const _ArticleThumb({
-    required this.imageUrl,
-    required this.fallbackColor,
-    required this.fallbackIcon,
-  });
-
-  final String? imageUrl;
-  final Color fallbackColor;
-  final IconData fallbackIcon;
-
-  @override
-  Widget build(BuildContext context) {
-    final fallback = Container(
-      width: 72,
-      height: 72,
-      decoration: BoxDecoration(
-        color: fallbackColor.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Icon(
-        fallbackIcon,
-        size: 30,
-        color: fallbackColor,
-      ),
-    );
-
-    if (imageUrl == null || imageUrl!.isEmpty) {
-      return fallback;
-    }
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
-      child: Image.network(
-        imageUrl!,
-        width: 72,
-        height: 72,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => fallback,
       ),
     );
   }

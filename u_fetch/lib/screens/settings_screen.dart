@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../controllers/app_controller.dart';
 import '../idiomas/app_strings.dart';
 
-/// Starter Settings screen (Diogo will sync language preference with Supabase).
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
     super.key,

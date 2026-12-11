@@ -11,18 +11,17 @@ O U-Fetch usa a API REST da **GNews** para apresentar notícias em destaque e re
 - **Início** com destaque, notícias recentes e atalhos para Categorias e Favoritos.
 - **Pesquisa e filtros** com atualização manual, indicação de resultados vazios e opção de tentar novamente em caso de erro.
 - **Detalhe da notícia** com imagem, resumo, texto disponível, fonte, autor e data de publicação. Quando o texto está incompleto, a aplicação avisa o leitor e disponibiliza a ligação para o original, se existir.
-- **Navegação adaptativa** com barra inferior na vertical e barra lateral na horizontal. Na lista de notícias, a pesquisa e os filtros deslocam-se com os resultados quando a altura disponível é reduzida.
-- **Interface em português e inglês** com seleção inicial pelo idioma do dispositivo e preferência guardada localmente.
-
-Os ecrãs de Categorias e Favoritos e a integração com o Supabase estão em desenvolvimento. Já é possível escolher uma categoria diretamente na lista de notícias.
+- **Navegação adaptativa** com barra inferior na vertical e barra lateral na horizontal. Em ecrãs horizontais largos, a lista e o detalhe aparecem lado a lado. Com o teclado aberto em horizontal, o campo de pesquisa mantém-se disponível.
+- **Categorias e favoritos** com dados no Supabase e cópia local dos favoritos para consulta offline após uma sincronização.
+- **Interface em português e inglês** com seleção inicial pelo idioma do dispositivo e sincronização da preferência com o Supabase.
 
 ---
 
 ## Arquitetura e tecnologias
 
 - A interface usa Flutter, Dart e Material 3 (`material_ui`). O `OrientationBuilder` adapta a navegação ao espaço disponível.
-- O `Navigator` usa as rotas nomeadas em `AppRoutes`. O `AppController` gere o idioma e guarda a preferência com `SharedPreferences`.
-- O `NewsApiService` usa `http` para consultar a GNews v4, converte as respostas em objetos `Article` e mantém os resultados em memória durante cinco minutos. A atualização manual ignora a cache.
+- O `Navigator` usa as rotas nomeadas em `AppRoutes`. O `AppController` gere o idioma e os favoritos. O `UserDataRepository` liga-os ao Supabase, com preferências e uma cópia dos favoritos em `SharedPreferences`.
+- O `NewsApiService` usa `http` para consultar a GNews v4, converte as respostas via `GNewsArticle` e mantém os resultados em memória durante cinco minutos. A atualização manual ignora a cache.
 - O `url_launcher` abre o artigo original numa aplicação externa.
 
 ```text
@@ -31,7 +30,8 @@ u_fetch/lib/
 ├── app_routes.dart      # Rotas nomeadas (Navigator)
 ├── controllers/         # AppController (estado partilhado e idioma)
 ├── idiomas/             # AppStrings (suporte PT/EN)
-├── models/              # Article (dados da notícia e conversão JSON)
+├── models/              # GNewsArticle (conversão das respostas GNews)
+├── repositories/        # Supabase e cache local de favoritos
 ├── services/            # NewsApiService (GNews, cache e tratamento de erros)
 ├── theme/               # AppTheme (cores e estilos do Figma)
 ├── screens/             # Home, NewsList, ArticleDetail, Categories, Favorites, Settings
@@ -54,7 +54,7 @@ cd U-Fetch/u_fetch
 flutter pub get
 ```
 
-### 2. Configurar a GNews
+### 2. Configurar a GNews e o Supabase
 
 Executa os restantes comandos dentro de `u_fetch/`. Se ainda não tens um ficheiro `.env`, cria uma cópia de [`.env.example`](u_fetch/.env.example).
 
@@ -62,7 +62,7 @@ Executa os restantes comandos dentro de `u_fetch/`. Se ainda não tens um fichei
 cp -n .env.example .env
 ```
 
-Abre o ficheiro `.env` e substitui `your_gnews_api_key_here` pelo valor da tua chave em `GNEWS_API_KEY`. Podes manter os valores de exemplo do Supabase nesta versão.
+Preenche `GNEWS_API_KEY` com a tua chave GNews e `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` com o URL e a chave publicável do projeto Supabase do grupo. O projeto Supabase precisa de ter autenticação anónima ativa e as tabelas `categories`, `favorites` e `user_settings` configuradas.
 
 O Git ignora o ficheiro `.env`. Mantém a chave pessoal fora do código, do `.env.example` e do ZIP de entrega.
 
@@ -73,7 +73,7 @@ flutter devices
 flutter run --dart-define-from-file=.env
 ```
 
-O Flutter lê a chave durante a compilação. Se aparecer **Chave da API em falta**, confirma o valor de `GNEWS_API_KEY`, termina a execução e volta a executar o comando completo. Com `flutter run` sem a opção `--dart-define-from-file`, a aplicação não recebe a chave do ficheiro.
+O Flutter lê o ficheiro `.env` durante a compilação. Se o arranque indicar configuração do Supabase em falta, verifica os dois campos `SUPABASE_*`. Se as notícias indicarem chave em falta, verifica `GNEWS_API_KEY`. Após corrigir o ficheiro, termina a execução e volta a executar o comando completo.
 
 ### Gerar o APK de release
 
