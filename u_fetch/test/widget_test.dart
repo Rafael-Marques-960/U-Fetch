@@ -155,7 +155,7 @@ void main() {
     expect(requests.last.path, '/api/v4/search');
     expect(requests.last.queryParameters, isNot(contains('category')));
     expect(requests.last.queryParameters['lang'], 'pt');
-    expect(requests.last.queryParameters, isNot(contains('country')));
+    expect(requests.last.queryParameters['country'], 'pt');
     expect(requests.last.queryParameters['q'], 'chips');
     expect(find.text('1 resultado encontrado'), findsOneWidget);
 

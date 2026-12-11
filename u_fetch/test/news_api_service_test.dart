@@ -65,6 +65,7 @@ void main() {
     expect(requests.single.queryParameters, {
       'category': 'technology',
       'lang': 'pt',
+      'country': 'pt',
       'max': '10',
       'nullable': 'description,content,image',
       if (kIsWeb) 'apikey': 'test-key',
@@ -152,11 +153,12 @@ void main() {
     addTearDown(client.close);
     final service = NewsApiService(client: client, apiKey: 'test-key');
 
-    final pending = service.load(headlines);
-    final refreshed = service.load(headlines, refresh: true);
+    const english = (category: 'technology', language: 'en', keywords: '');
+    final pending = service.load(english);
+    final refreshed = service.load(english, refresh: true);
     response.complete(http.Response('{"articles":[]}', 200));
     await Future.wait([pending, refreshed]);
-    expect(await service.load(headlines), isEmpty);
+    expect(await service.load(english), isEmpty);
     expect(calls, 1);
   });
 
@@ -202,13 +204,53 @@ void main() {
     );
 
     await Future.wait([
-      service.load(headlines),
-      service.load((category: 'sports', language: 'pt', keywords: '')),
+      service.load((category: 'science', language: 'en', keywords: '')),
+      service.load((category: 'sports', language: 'en', keywords: '')),
     ]);
     expect(times, hasLength(2));
     expect(
       times[1].difference(times[0]),
       greaterThanOrEqualTo(const Duration(milliseconds: 250)),
     );
+  });
+
+  test('falls back to all Portuguese news when Portugal has none', () async {
+    final requests = <Uri>[];
+    final client = MockClient((request) async {
+      requests.add(request.url);
+      if (request.url.queryParameters['country'] == 'pt') {
+        return http.Response('{"articles":[]}', 200);
+      }
+      return http.Response(
+        jsonEncode({
+          'articles': [
+            {
+              'id': 'br-story',
+              'url': 'https://paper.test/br',
+              'title': 'Noticia',
+              'source': {'name': 'Jornal'},
+              'publishedAt': '2026-12-07T10:00:00Z',
+            },
+          ],
+        }),
+        200,
+      );
+    });
+    addTearDown(client.close);
+    final service = NewsApiService(
+      client: client,
+      apiKey: 'test-key',
+      minInterval: Duration.zero,
+    );
+
+    final articles = await service.load(headlines);
+    expect(articles, hasLength(1));
+    expect(requests, hasLength(2));
+    expect(requests.first.queryParameters['country'], 'pt');
+    expect(requests.last.queryParameters.containsKey('country'), isFalse);
+    expect(requests.last.queryParameters['lang'], 'pt');
+
+    await service.load((category: null, language: 'en', keywords: 'AI'));
+    expect(requests.last.queryParameters.containsKey('country'), isFalse);
   });
 }

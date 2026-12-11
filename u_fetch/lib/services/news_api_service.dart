@@ -102,6 +102,17 @@ class NewsApiService {
   }
 
   Future<List<FavoriteArticle>> _fetch(NewsQuery query) async {
+    if (query.language == 'pt') {
+      final portuguese = await _request(query, country: 'pt');
+      if (portuguese.isNotEmpty) return portuguese;
+    }
+    return _request(query);
+  }
+
+  Future<List<FavoriteArticle>> _request(
+    NewsQuery query, {
+    String? country,
+  }) async {
     if (_apiKey.isEmpty || _apiKey == 'your_gnews_api_key_here') {
       throw NewsFailure.missingKey;
     }
@@ -112,6 +123,7 @@ class NewsApiService {
     final uri = Uri.https('gnews.io', '/api/v4/$endpoint', {
       if (!isSearch) 'category': category ?? 'general',
       'lang': ?query.language,
+      'country': ?country,
       if (query.keywords.isNotEmpty) 'q': query.keywords,
       'max': '10',
       'nullable': 'description,content,image',
