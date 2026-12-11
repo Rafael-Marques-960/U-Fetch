@@ -35,8 +35,6 @@ class AppStrings {
   String get newsCategory => ptEn('Categoria', 'Category');
   String get newsLanguage => ptEn('Idioma', 'Language');
   String get searchNews => ptEn('Pesquisar notícias…', 'Search news…');
-  String searchInCategory(String category) =>
-      ptEn('Pesquisar em $category…', 'Search in $category…');
   String get submitNewsSearch => ptEn('Pesquisar', 'Search');
   String get clearNewsSearch => ptEn('Limpar pesquisa', 'Clear search');
   String get clearNewsFilters => ptEn('Limpar filtros', 'Clear filters');
@@ -66,8 +64,16 @@ class AppStrings {
       'Too many requests to GNews in a row. Wait a few seconds and try again.',
     ),
     NewsFailure.dailyLimit => ptEn(
-      'O GNews recusou o acesso: limite diário atingido ou conta por verificar. A quota renova às 00h00 UTC.',
-      'GNews refused access: daily limit reached or account not verified. The quota resets at 00:00 UTC.',
+      'Atingiste o limite diário da GNews. A quota renova às 00h00 UTC.',
+      'You reached the daily GNews request limit. The quota resets at 00:00 UTC.',
+    ),
+    NewsFailure.unverifiedEmail => ptEn(
+      'Verifica o e-mail da tua conta GNews e tenta novamente.',
+      'Verify the email address on your GNews account and try again.',
+    ),
+    NewsFailure.accessDenied => ptEn(
+      'A GNews recusou o acesso. Verifica a conta e a chave da API.',
+      'GNews denied access. Check your account and API key.',
     ),
     NewsFailure.network => ptEn(
       'Não foi possível contactar o GNews. Verifica a ligação.',
@@ -166,9 +172,13 @@ class AppStrings {
   String get appLanguage => _isPt ? 'Idioma da aplicação' : 'App language';
   String get portuguese => _isPt ? 'Português' : 'Portuguese';
   String get english => _isPt ? 'Inglês' : 'English';
-  String get settingsPlaceholderNote => ptEn(
-    'A preferência fica guardada no dispositivo e na nuvem.',
-    'The preference is saved on the device and in the cloud.',
+  String get languageSyncNote => ptEn(
+    'A preferência fica guardada neste dispositivo e sincroniza quando o Supabase está disponível.',
+    'The preference is saved on this device and syncs when Supabase is available.',
+  );
+  String get languageSyncPending => ptEn(
+    'Idioma guardado neste dispositivo. Sincronização pendente.',
+    'Language saved on this device. Sync pending.',
   );
 
   String categoriesAvailable(int count) => ptEn(

@@ -7,6 +7,7 @@ import '../repositories/user_data_repository.dart';
 import '../services/news_api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/favorite_button.dart';
+import '../widgets/news_error_icon.dart';
 import '../widgets/sample_news_card.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -173,6 +174,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   )
                 else if (snapshot.hasError)
                   _ErrorCard(
+                    icon: newsErrorIcon(snapshot.error),
                     message: strings.newsError(snapshot.error),
                     retryLabel: strings.retryNews,
                     onRetry: _refresh,
@@ -311,11 +313,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
 class _ErrorCard extends StatelessWidget {
   const _ErrorCard({
+    this.icon = Icons.search_off_outlined,
     required this.message,
     required this.retryLabel,
     required this.onRetry,
   });
 
+  final IconData icon;
   final String message;
   final String retryLabel;
   final VoidCallback onRetry;
@@ -327,11 +331,7 @@ class _ErrorCard extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            const Icon(
-              Icons.cloud_off_outlined,
-              size: 40,
-              color: AppTheme.primary,
-            ),
+            Icon(icon, size: 40, color: AppTheme.primary),
             const SizedBox(height: 10),
             Text(
               message,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -24,10 +25,12 @@ class DatabaseStartup extends StatefulWidget {
 class _DatabaseStartupState extends State<DatabaseStartup> {
   static const _urlDefine = String.fromEnvironment('SUPABASE_URL');
   static const _keyDefine = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+  late final _controller = AppController(connectRepository: _connect);
   bool _supabaseInitialized = false;
-  late Future<void> startup = connect();
+  StreamSubscription<AuthState>? _authSubscription;
+  String? _connectedUserId;
 
-  Future<void> connect() async {
+  Future<UserDataRepository> _connect() async {
     final config = await _loadConfig();
     if (config.url.trim().isEmpty || config.key.trim().isEmpty) {
       throw const FormatException(
@@ -38,8 +41,25 @@ class _DatabaseStartupState extends State<DatabaseStartup> {
       await Supabase.initialize(url: config.url, publishableKey: config.key);
       _supabaseInitialized = true;
     }
-    final auth = Supabase.instance.client.auth;
-    if (auth.currentSession == null) await auth.signInAnonymously();
+    final client = Supabase.instance.client;
+    final auth = client.auth;
+    if (auth.currentSession == null) {
+      await auth.signInAnonymously();
+    }
+    if (!mounted || auth.currentUser == null) {
+      throw StateError('No signed-in user');
+    }
+    _connectedUserId = auth.currentUser!.id;
+    _authSubscription ??= auth.onAuthStateChange.listen(
+      (_) {
+        if (auth.currentUser?.id != _connectedUserId) {
+          _controller.disconnectRepository();
+        }
+      },
+      // The SDK handles transient refresh failures. Keep the cached session.
+      onError: (Object _) {},
+    );
+    return UserDataRepository(client);
   }
 
   Future<_SupabaseConfig> _loadConfig() async {
@@ -75,67 +95,14 @@ class _DatabaseStartupState extends State<DatabaseStartup> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<void>(
-      future: startup,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return MaterialApp(
-            home: Scaffold(
-              body: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('Falha ao iniciar: ${snapshot.error}'),
-                      const SizedBox(height: 16),
-                      ElevatedButton(
-                        onPressed: () => setState(() {
-                          startup = connect();
-                        }),
-                        child: const Text('Tentar novamente'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        }
-        if (snapshot.connectionState == ConnectionState.done) {
-          final client = Supabase.instance.client;
-          return StreamBuilder<AuthState>(
-            stream: client.auth.onAuthStateChange,
-            builder: (context, _) {
-              final userId = client.auth.currentUser?.id;
-              if (userId == null) {
-                return MaterialApp(
-                  home: Scaffold(
-                    body: Center(
-                      child: ElevatedButton(
-                        onPressed: () => setState(() {
-                          startup = connect();
-                        }),
-                        child: const Text('Tentar novamente'),
-                      ),
-                    ),
-                  ),
-                );
-              }
-              return UFetchApp(
-                key: ValueKey(userId),
-                repository: UserDataRepository(client),
-              );
-            },
-          );
-        }
-        return const MaterialApp(
-          home: Scaffold(body: Center(child: CircularProgressIndicator())),
-        );
-      },
-    );
+  void dispose() {
+    _authSubscription?.cancel();
+    _controller.dispose();
+    super.dispose();
   }
+
+  @override
+  Widget build(BuildContext context) => UFetchApp(controller: _controller);
 }
 
 class _SupabaseConfig {

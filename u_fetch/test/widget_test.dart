@@ -8,13 +8,68 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:u_fetch/app_routes.dart';
+import 'package:u_fetch/controllers/app_controller.dart';
 import 'package:u_fetch/main.dart';
 import 'package:u_fetch/repositories/user_data_repository.dart';
 import 'package:u_fetch/screens/article_detail_screen.dart';
+import 'package:u_fetch/screens/categories_screen.dart';
 import 'package:u_fetch/screens/news_list_screen.dart';
 import 'package:u_fetch/services/news_api_service.dart';
+import 'package:u_fetch/widgets/sample_news_card.dart';
 
 void main() {
+  testWidgets('GNews opens even if cloud connection fails', (tester) async {
+    SharedPreferences.setMockInitialValues({'u_fetch_locale_code': 'pt'});
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repository = _TestRepository();
+    var connects = 0;
+    final controller = AppController(
+      connectRepository: () async {
+        if (++connects == 1) throw StateError('Supabase unavailable');
+        return repository;
+      },
+    );
+    addTearDown(controller.dispose);
+    final client = MockClient(
+      (_) async => http.Response(
+        '{"articles":[{"title":"Test headline","url":"https://news.test/story"}]}',
+        200,
+      ),
+    );
+    addTearDown(client.close);
+    final newsService = NewsApiService(
+      client: client,
+      apiKey: 'test-key',
+      minInterval: Duration.zero,
+    );
+
+    await tester.pumpWidget(
+      UFetchApp(controller: controller, newsService: newsService),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Test headline'), findsOneWidget);
+    await tester.tap(find.byTooltip('Ver lista de notícias'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NewsListScreen), findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Categorias'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CategoriesScreen), findsOneWidget);
+    final categories = find.byType(CategoriesScreen);
+    await tester.tap(
+      find.descendant(of: categories, matching: find.text('Tentar novamente')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Ciência'), findsOneWidget);
+    expect(connects, 2);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Navigation, language and persisted favorites', (
     WidgetTester tester,
   ) async {
@@ -49,7 +104,7 @@ void main() {
               'title': 'Notícia recebida do GNews',
               'url': 'https://news.test/article',
               'description': 'Resumo recebido da API.',
-              'content': 'Conteúdo recebido da API.',
+              'content': 'Conteúdo recebido da API... [4219 chars]',
               'image': 'https://news.test/unavailable.jpg',
               'source': {'name': 'Jornal de teste'},
               'author': 'Maria',
@@ -97,9 +152,10 @@ void main() {
     await tester.enterText(find.byType(TextField), 'chips');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
-    expect(requests.last.queryParameters['category'], 'technology');
+    expect(requests.last.path, '/api/v4/search');
+    expect(requests.last.queryParameters, isNot(contains('category')));
     expect(requests.last.queryParameters['lang'], 'pt');
-    expect(requests.last.queryParameters['country'], 'pt');
+    expect(requests.last.queryParameters, isNot(contains('country')));
     expect(requests.last.queryParameters['q'], 'chips');
     expect(find.text('1 resultado encontrado'), findsOneWidget);
 
@@ -120,6 +176,7 @@ void main() {
     await tester.tap(find.text('Notícia recebida do GNews'));
     await tester.pumpAndSettle();
     expect(find.text('Notícia'), findsOneWidget);
+    expect(find.text('Conteúdo recebido da API…'), findsOneWidget);
     expect(find.textContaining('Jornal de teste · Por Maria'), findsWidgets);
     expect(
       find.descendant(
@@ -207,7 +264,7 @@ void main() {
     await tester.tap(find.text('Notícia recebida do GNews'));
     await tester.pumpAndSettle();
     expect(find.byType(ArticleDetailScreen), findsOneWidget);
-    expect(find.text('Conteúdo recebido da API.'), findsOneWidget);
+    expect(find.text('Conteúdo recebido da API…'), findsOneWidget);
     await tester.tap(find.byTooltip('Remove from favorites'));
     await tester.pumpAndSettle();
     expect(repository.articles, isEmpty);
@@ -298,6 +355,53 @@ void main() {
       find.descendant(of: detail, matching: secondHeadline),
       findsOneWidget,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('News list stays usable in landscape with the keyboard open', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+
+    final client = MockClient((request) async {
+      final title = request.url.queryParameters['q'] ?? 'Headline';
+      return http.Response(
+        '{"articles":[{"title":"$title","url":"https://news.test/a"}]}',
+        200,
+      );
+    });
+    addTearDown(client.close);
+    final service = NewsApiService(
+      client: client,
+      apiKey: 'test-key',
+      minInterval: Duration.zero,
+    );
+    SharedPreferences.setMockInitialValues({'u_fetch_locale_code': 'pt'});
+    await tester.pumpWidget(UFetchApp(newsService: service));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Ver lista de notícias'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'Coimbra');
+    tester.view.physicalSize = const Size(800, 360);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 180);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(TextField).hitTestable(), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+
+    final result = find.widgetWithText(SampleNewsCard, 'Coimbra');
+    await tester.ensureVisible(result);
+    await tester.pumpAndSettle();
+    expect(result.hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

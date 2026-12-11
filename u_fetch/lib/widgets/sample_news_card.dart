@@ -9,6 +9,10 @@ import '../theme/app_theme.dart';
 import 'favorite_button.dart';
 
 class SampleNewsItem {
+  static final _gnewsTruncation = RegExp(
+    r'\s*(?:\.{3}|…)?\s*\[\d+\s+chars\]\s*$',
+  );
+
   const SampleNewsItem._({
     required this.article,
     required this.sample,
@@ -50,7 +54,7 @@ class SampleNewsItem {
         pt?.content,
         en?.content,
         localized?.content,
-      ),
+      ).replaceFirst(_gnewsTruncation, '…'),
     );
   }
 

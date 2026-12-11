@@ -14,6 +14,8 @@ enum NewsFailure implements Exception {
   rejectedKey,
   tooManyRequests,
   dailyLimit,
+  unverifiedEmail,
+  accessDenied,
   network,
   unavailable,
 }
@@ -52,10 +54,11 @@ class NewsApiService {
     NewsQuery query, {
     bool refresh = false,
   }) async {
+    final keywords = _formatKeywords(query.keywords);
     final normalizedQuery = (
-      category: query.category,
+      category: keywords.isEmpty ? query.category : null,
       language: query.language,
-      keywords: _formatKeywords(query.keywords),
+      keywords: keywords,
     );
     final pending = _pending[normalizedQuery];
     if (pending != null) return pending;
@@ -99,15 +102,16 @@ class NewsApiService {
   }
 
   Future<List<FavoriteArticle>> _fetch(NewsQuery query) async {
-    if (_apiKey.isEmpty) throw NewsFailure.missingKey;
+    if (_apiKey.isEmpty || _apiKey == 'your_gnews_api_key_here') {
+      throw NewsFailure.missingKey;
+    }
 
     final category = query.category;
-    final isSearch = category == null && query.keywords.isNotEmpty;
+    final isSearch = query.keywords.isNotEmpty;
     final endpoint = isSearch ? 'search' : 'top-headlines';
     final uri = Uri.https('gnews.io', '/api/v4/$endpoint', {
       if (!isSearch) 'category': category ?? 'general',
       'lang': ?query.language,
-      if (query.language == 'pt') 'country': 'pt',
       if (query.keywords.isNotEmpty) 'q': query.keywords,
       'max': '10',
       'nullable': 'description,content,image',
@@ -128,7 +132,7 @@ class NewsApiService {
         case 401:
           throw NewsFailure.rejectedKey;
         case 403:
-          throw NewsFailure.dailyLimit;
+          throw _forbiddenFailure(response);
         case 429:
           throw NewsFailure.tooManyRequests;
         case 200:
@@ -157,6 +161,22 @@ class NewsApiService {
     } on FormatException {
       throw NewsFailure.unavailable;
     }
+  }
+
+  static NewsFailure _forbiddenFailure(http.Response response) {
+    final message = utf8
+        .decode(response.bodyBytes, allowMalformed: true)
+        .toLowerCase();
+    if (message.contains('quota') ||
+        (message.contains('limit') &&
+            (message.contains('daily') || message.contains('per day')))) {
+      return NewsFailure.dailyLimit;
+    }
+    if (message.contains('verif') &&
+        (message.contains('email') || message.contains('e-mail'))) {
+      return NewsFailure.unverifiedEmail;
+    }
+    return NewsFailure.accessDenied;
   }
 
   Future<void> _waitTurn() async {

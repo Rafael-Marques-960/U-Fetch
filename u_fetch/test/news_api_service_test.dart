@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:u_fetch/idiomas/app_strings.dart';
 import 'package:u_fetch/services/news_api_service.dart';
 
 void main() {
@@ -62,7 +65,6 @@ void main() {
     expect(requests.single.queryParameters, {
       'category': 'technology',
       'lang': 'pt',
-      'country': 'pt',
       'max': '10',
       'nullable': 'description,content,image',
       if (kIsWeb) 'apikey': 'test-key',
@@ -79,7 +81,7 @@ void main() {
     'distinguishes empty articles, quota, network and malformed data',
     () async {
       var status = 403;
-      var payload = '{}';
+      var payload = '{"errors":["Daily quota exhausted."]}';
       var offline = false;
       final client = MockClient((request) async {
         if (offline) throw http.ClientException('offline');
@@ -94,6 +96,14 @@ void main() {
       final noKey = NewsApiService(client: client, apiKey: '');
 
       await expectLater(noKey.load(headlines), throwsA(NewsFailure.missingKey));
+      final placeholder = NewsApiService(
+        client: client,
+        apiKey: 'your_gnews_api_key_here',
+      );
+      await expectLater(
+        placeholder.load(headlines),
+        throwsA(NewsFailure.missingKey),
+      );
       await expectLater(
         service.load(headlines),
         throwsA(NewsFailure.dailyLimit),
@@ -114,6 +124,7 @@ void main() {
         throwsA(NewsFailure.rejectedKey),
       );
       status = 200;
+      payload = '{}';
       await expectLater(
         service.load(headlines),
         throwsA(NewsFailure.unavailable),
@@ -130,6 +141,52 @@ void main() {
       expect(await service.load(headlines), isEmpty);
     },
   );
+
+  test('deduplicates in-flight refreshes and caches the result', () async {
+    final response = Completer<http.Response>();
+    var calls = 0;
+    final client = MockClient((_) {
+      calls++;
+      return response.future;
+    });
+    addTearDown(client.close);
+    final service = NewsApiService(client: client, apiKey: 'test-key');
+
+    final pending = service.load(headlines);
+    final refreshed = service.load(headlines, refresh: true);
+    response.complete(http.Response('{"articles":[]}', 200));
+    await Future.wait([pending, refreshed]);
+    expect(await service.load(headlines), isEmpty);
+    expect(calls, 1);
+  });
+
+  for (final (status, body, failure, pt, en) in [
+    (
+      403,
+      '{"errors":["Daily quota exhausted."]}',
+      NewsFailure.dailyLimit,
+      'limite diário',
+      'daily GNews request limit',
+    ),
+    (
+      403,
+      '{"errors":["Please verify your email address."]}',
+      NewsFailure.unverifiedEmail,
+      'e-mail',
+      'Verify',
+    ),
+    (403, 'Forbidden', NewsFailure.accessDenied, 'recusou', 'denied access'),
+    (429, '', NewsFailure.tooManyRequests, 'segundos', 'Wait a few seconds'),
+  ]) {
+    test('HTTP $status maps to $failure in Portuguese and English', () async {
+      final client = MockClient((_) async => http.Response(body, status));
+      addTearDown(client.close);
+      final service = NewsApiService(client: client, apiKey: 'test-key');
+      await expectLater(service.load(headlines), throwsA(failure));
+      expect(const AppStrings(Locale('pt')).newsError(failure), contains(pt));
+      expect(const AppStrings(Locale('en')).newsError(failure), contains(en));
+    });
+  }
 
   test('waits between distinct requests', () async {
     final times = <DateTime>[];
