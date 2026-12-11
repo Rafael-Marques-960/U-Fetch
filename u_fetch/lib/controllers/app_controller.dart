@@ -1,9 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Shared application state for locale/navigation in Topic 1.
+import '../services/news_api_service.dart';
+
+/// Shared application state (locale & NewsApiService).
 class AppController extends ChangeNotifier {
+  AppController({
+    NewsApiService? newsApiService,
+  }) : newsApiService = newsApiService ?? NewsApiService();
+
   static const _localeStorageKey = 'u_fetch_locale_code';
+
+  final NewsApiService newsApiService;
 
   Locale _locale = const Locale('pt');
   bool _initialized = false;
