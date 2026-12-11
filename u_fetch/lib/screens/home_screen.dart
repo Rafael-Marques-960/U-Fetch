@@ -105,12 +105,16 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(width: 10),
-            Text(
-              strings.appTitle,
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w500,
-                color: AppTheme.onSurface,
+            Flexible(
+              child: Text(
+                strings.appTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.onSurface,
+                ),
               ),
             ),
           ],
@@ -128,26 +132,19 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: _toggleLanguage,
-              child: Container(
-                height: 32,
+            child: TextButton(
+              onPressed: _toggleLanguage,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 32),
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: AppTheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  strings.langCode,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: AppTheme.onPrimaryContainer,
-                  ),
+                backgroundColor: AppTheme.primaryContainer,
+                foregroundColor: AppTheme.onPrimaryContainer,
+                textStyle: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
+              child: Text(strings.langCode),
             ),
           ),
         ],
@@ -206,10 +203,20 @@ class _HomeScreenState extends State<HomeScreen> {
                           style: _sectionStyle,
                         ),
                       ),
-                      TextButton(
-                        onPressed: () =>
-                            Navigator.pushNamed(context, AppRoutes.newsList),
-                        child: Text(strings.seeAllNews),
+                      Flexible(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: TextButton(
+                            onPressed: () => Navigator.pushNamed(
+                              context,
+                              AppRoutes.newsList,
+                            ),
+                            child: Text(
+                              strings.seeAllNews,
+                              textAlign: TextAlign.end,
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -241,69 +248,31 @@ class _HomeScreenState extends State<HomeScreen> {
     return Row(
       children: [
         Expanded(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(21),
-            onTap: () => widget.onSelectTab(1),
-            child: Container(
-              height: 42,
-              decoration: BoxDecoration(
-                color: AppTheme.primaryContainer,
-                borderRadius: BorderRadius.circular(21),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.grid_view_rounded,
-                    size: 18,
-                    color: AppTheme.onPrimaryContainer,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    strings.navCategories,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: AppTheme.onPrimaryContainer,
-                    ),
-                  ),
-                ],
-              ),
+          child: TextButton.icon(
+            onPressed: () => widget.onSelectTab(1),
+            style: TextButton.styleFrom(
+              foregroundColor: AppTheme.onPrimaryContainer,
+              backgroundColor: AppTheme.primaryContainer,
+              minimumSize: const Size(0, 42),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
             ),
+            icon: const Icon(Icons.grid_view_rounded, size: 18),
+            label: Text(strings.navCategories, textAlign: TextAlign.center),
           ),
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(21),
-            onTap: () => widget.onSelectTab(2),
-            child: Container(
-              height: 42,
-              decoration: BoxDecoration(
-                color: AppTheme.surface,
-                borderRadius: BorderRadius.circular(21),
-                border: Border.all(color: AppTheme.outline),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.bookmark_outline,
-                    size: 18,
-                    color: AppTheme.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    strings.navFavorites,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: AppTheme.primary,
-                    ),
-                  ),
-                ],
-              ),
+          child: OutlinedButton.icon(
+            onPressed: () => widget.onSelectTab(2),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppTheme.primary,
+              backgroundColor: AppTheme.surface,
+              side: const BorderSide(color: AppTheme.outline),
+              minimumSize: const Size(0, 42),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
             ),
+            icon: const Icon(Icons.bookmark_outline, size: 18),
+            label: Text(strings.navFavorites, textAlign: TextAlign.center),
           ),
         ),
       ],
@@ -395,13 +364,14 @@ class _FeaturedHeroCard extends StatelessWidget {
                       top: 10,
                       left: 12,
                       child: Container(
-                        height: 22,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
                           color: AppTheme.highlightAmber,
-                          borderRadius: BorderRadius.circular(11),
+                          borderRadius: BorderRadius.circular(999),
                         ),
-                        alignment: Alignment.center,
                         child: Text(
                           strings.featuredPill,
                           style: const TextStyle(

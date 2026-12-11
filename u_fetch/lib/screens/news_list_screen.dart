@@ -369,10 +369,13 @@ class _NewsListScreenState extends State<NewsListScreen> {
     final categoryColor = _categoryColor();
     return LayoutBuilder(
       builder: (context, constraints) {
+        // Leave room for the fixed actions and a readable article preview.
+        final minDetailHeight =
+            120 + 5 * MediaQuery.textScalerOf(context).scale(20);
         final split =
             MediaQuery.orientationOf(context) == Orientation.landscape &&
             constraints.maxWidth >= 700 &&
-            constraints.maxHeight >= 120 &&
+            constraints.maxHeight >= minDetailHeight &&
             MediaQuery.viewInsetsOf(context).bottom == 0;
         final list = RefreshIndicator(
           onRefresh: _refresh,
