@@ -10,6 +10,7 @@ import 'package:u_fetch/controllers/app_controller.dart';
 import 'package:u_fetch/main.dart';
 import 'package:u_fetch/models/article.dart';
 import 'package:u_fetch/services/news_api_service.dart';
+import 'package:u_fetch/widgets/sample_news_card.dart';
 
 void main() {
   setUp(() {
@@ -221,5 +222,45 @@ void main() {
     await tester.tap(find.text('Limpar filtros'));
     await tester.pumpAndSettle();
     expect(find.text('Notícia Destaque'), findsOneWidget);
+  });
+
+  testWidgets('News list stays usable in landscape with the keyboard open', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+
+    final client = MockClient((request) async {
+      final title = request.url.queryParameters['q'] ?? 'Headline';
+      return http.Response('{"articles":[{"title":"$title"}]}', 200);
+    });
+    final controller = AppController(
+      newsApiService: NewsApiService(client: client, apiKey: 'test-key'),
+    );
+    await tester.pumpWidget(UFetchApp(controller: controller));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.search));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'Coimbra');
+    tester.view.physicalSize = const Size(800, 360);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 180);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(TextField).hitTestable(), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+
+    final result = find.widgetWithText(ArticleCard, 'Coimbra');
+    await tester.ensureVisible(result);
+    await tester.pumpAndSettle();
+    expect(result.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

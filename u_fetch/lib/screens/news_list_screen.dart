@@ -24,6 +24,8 @@ class NewsListScreen extends StatefulWidget {
 
 class _NewsListScreenState extends State<NewsListScreen> {
   final TextEditingController _searchController = TextEditingController();
+  // Keep the search field focused when the header switches between slivers.
+  final _filtersKey = GlobalKey();
   late String _selectedCategory;
   String _selectedLanguage = 'all';
   List<Article> _articles = const [];
@@ -54,10 +56,12 @@ class _NewsListScreenState extends State<NewsListScreen> {
 
     try {
       final query = _searchController.text.trim();
-      final languageParam =
-          _selectedLanguage == 'all' ? null : _selectedLanguage;
-      final categoryParam =
-          _selectedCategory == 'all' ? 'general' : _selectedCategory;
+      final languageParam = _selectedLanguage == 'all'
+          ? null
+          : _selectedLanguage;
+      final categoryParam = _selectedCategory == 'all'
+          ? 'general'
+          : _selectedCategory;
 
       final results = query.isNotEmpty
           ? await widget.controller.newsApiService.searchArticles(
@@ -99,20 +103,6 @@ class _NewsListScreenState extends State<NewsListScreen> {
   Widget build(BuildContext context) {
     final strings = AppStrings(widget.controller.locale);
 
-    final categories = [
-      ('all', strings.allOption),
-      ('technology', strings.catTech),
-      ('business', strings.catBusiness),
-      ('sports', strings.catSports),
-      ('science', strings.ptEn('Ciência', 'Science')),
-      ('world', strings.ptEn('Mundo', 'World')),
-    ];
-    final languages = [
-      ('all', strings.allOption),
-      ('pt', 'PT'),
-      ('en', 'EN'),
-    ];
-
     return Scaffold(
       appBar: AppBar(
         title: Text(strings.navNewsList),
@@ -124,7 +114,43 @@ class _NewsListScreenState extends State<NewsListScreen> {
           ),
         ],
       ),
-      body: Column(
+      body: OrientationBuilder(
+        builder: (context, orientation) {
+          final filters = _buildFilters(strings);
+          return RefreshIndicator(
+            onRefresh: () => _fetchNews(forceRefresh: true),
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              slivers: [
+                if (orientation == Orientation.portrait)
+                  PinnedHeaderSliver(child: filters)
+                else
+                  SliverToBoxAdapter(child: filters),
+                _buildResults(strings),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildFilters(AppStrings strings) {
+    final categories = [
+      ('all', strings.allOption),
+      ('technology', strings.catTech),
+      ('business', strings.catBusiness),
+      ('sports', strings.catSports),
+      ('science', strings.ptEn('Ciência', 'Science')),
+      ('world', strings.ptEn('Mundo', 'World')),
+    ];
+    final languages = [('all', strings.allOption), ('pt', 'PT'), ('en', 'EN')];
+
+    return Material(
+      key: _filtersKey,
+      color: AppTheme.background,
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
@@ -240,111 +266,107 @@ class _NewsListScreenState extends State<NewsListScreen> {
                 ),
               ),
             ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: () => _fetchNews(forceRefresh: true),
-              child: _buildBody(strings),
-            ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _buildBody(AppStrings strings) {
+  Widget _buildResults(AppStrings strings) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(child: CircularProgressIndicator()),
+      );
     }
 
     if (_error != null) {
       final message = _error is NewsApiException
           ? (_error as NewsApiException).localizedMessage(strings)
           : strings.errorUnknown;
-      return ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          const SizedBox(height: 32),
-          const Icon(
-            Icons.wifi_off_outlined,
-            size: 48,
-            color: AppTheme.primary,
+      return _messageSliver([
+        const SizedBox(height: 32),
+        const Icon(Icons.wifi_off_outlined, size: 48, color: AppTheme.primary),
+        const SizedBox(height: 12),
+        Text(
+          message,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w500,
+            color: AppTheme.onSurface,
           ),
-          const SizedBox(height: 12),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-              color: AppTheme.onSurface,
-            ),
+        ),
+        const SizedBox(height: 16),
+        Center(
+          child: FilledButton.icon(
+            onPressed: () => _fetchNews(forceRefresh: true),
+            icon: const Icon(Icons.refresh),
+            label: Text(strings.retry),
           ),
-          const SizedBox(height: 16),
-          Center(
-            child: FilledButton.icon(
-              onPressed: () => _fetchNews(forceRefresh: true),
-              icon: const Icon(Icons.refresh),
-              label: Text(strings.retry),
-            ),
-          ),
-        ],
-      );
+        ),
+      ]);
     }
 
     if (_articles.isEmpty) {
-      return ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          const SizedBox(height: 32),
-          const Icon(
-            Icons.search_off_outlined,
-            size: 48,
-            color: AppTheme.primary,
+      return _messageSliver([
+        const SizedBox(height: 32),
+        const Icon(
+          Icons.search_off_outlined,
+          size: 48,
+          color: AppTheme.primary,
+        ),
+        const SizedBox(height: 12),
+        Text(
+          strings.noResults,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: AppTheme.onSurface,
           ),
-          const SizedBox(height: 12),
-          Text(
-            strings.noResults,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.onSurface,
-            ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          strings.tryAnotherFilter,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: AppTheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 16),
+        Center(
+          child: OutlinedButton.icon(
+            onPressed: _clearFilters,
+            icon: const Icon(Icons.clear_all),
+            label: Text(strings.clearFilters),
           ),
-          const SizedBox(height: 6),
-          Text(
-            strings.tryAnotherFilter,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AppTheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 16),
-          Center(
-            child: OutlinedButton.icon(
-              onPressed: _clearFilters,
-              icon: const Icon(Icons.clear_all),
-              label: Text(strings.clearFilters),
-            ),
-          ),
-        ],
-      );
+        ),
+      ]);
     }
 
-    return ListView.separated(
+    return SliverPadding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-      itemCount: _articles.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
-      itemBuilder: (context, index) {
-        final article = _articles[index];
-        return ArticleCard(
-          article: article,
-          strings: strings,
-          onTap: () => Navigator.pushNamed(
-            context,
-            AppRoutes.articleDetail,
-            arguments: article,
-          ),
-        );
-      },
+      sliver: SliverList.separated(
+        itemCount: _articles.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 8),
+        itemBuilder: (context, index) {
+          final article = _articles[index];
+          return ArticleCard(
+            article: article,
+            strings: strings,
+            onTap: () => Navigator.pushNamed(
+              context,
+              AppRoutes.articleDetail,
+              arguments: article,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _messageSliver(List<Widget> children) {
+    return SliverPadding(
+      padding: const EdgeInsets.all(24),
+      sliver: SliverList.list(children: children),
     );
   }
 }

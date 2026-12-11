@@ -1,17 +1,18 @@
-# u_fetch
+# U-Fetch para Android
 
-A new Flutter project.
+Na pasta que contém o `pubspec.yaml`, instala as dependências e cria o ficheiro de configuração local, caso ainda não exista.
 
-## Getting Started
+```bash
+flutter pub get
+cp -n .env.example .env
+```
 
-This project is a starting point for a Flutter application.
+No `.env`, substitui o valor de `GNEWS_API_KEY` pela tua chave da [GNews](https://gnews.io/). Mantém a chave fora do repositório e do ZIP de entrega.
 
-A few resources to get you started if this is your first Flutter project:
+Com um emulador ou dispositivo Android disponível, executa o comando completo para carregar a chave.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```bash
+flutter run --dart-define-from-file=.env
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+O [README do repositório](../README.md) inclui os pré-requisitos, a arquitetura, os testes e as instruções de compilação do APK.

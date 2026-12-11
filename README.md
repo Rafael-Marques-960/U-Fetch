@@ -1,28 +1,29 @@
 # U-Fetch
 
-Aplicação móvel multiplataforma de consulta e gestão de notícias desenvolvida em **Flutter** / **Dart** no âmbito da unidade curricular de **Arquiteturas Móveis** (ISEC — Politécnico de Coimbra, 2026/2027).
+Aplicação móvel de consulta de notícias desenvolvida em **Flutter** e **Dart** no âmbito da unidade curricular de **Arquiteturas Móveis** (ISEC — Politécnico de Coimbra, 2026/2027).
 
-Permite explorar notícias em destaque e recentes através de uma API REST externa, filtrar por categoria, palavras-chave e idioma, guardar favoritos com persistência na nuvem e alternar toda a interface entre Português e Inglês.
+O U-Fetch usa a API REST da **GNews** para apresentar notícias em destaque e recentes. Permite consultar notícias por categoria, pesquisar por palavras-chave, filtrar por idioma e abrir o artigo original.
 
 ---
 
 ## Funcionalidades principais
 
-- **Descoberta de notícias:** ecrã inicial com destaques, notícias recentes e atalhos rápidos para categorias e favoritos.
-- **Navegação adaptativa:** `Navigator` com rotas nomeadas e shell responsiva (`NavigationBar` em *Portrait* e `NavigationRail` em *Landscape* via `OrientationBuilder`).
-- **Pesquisa e filtros:** consulta por categoria, pesquisa por palavras-chave, filtro por idioma suportado e atualização manual (*refresh*).
-- **Detalhe da notícia:** apresentação de título, resumo, conteúdo disponível, metadados da fonte, abertura do artigo original no navegador e gestão de favoritos.
-- **Persistência na nuvem e local:** categorias e favoritos persistidos em **Supabase**; preferência de idioma guardada localmente com `SharedPreferences`.
-- **Suporte bilingue (`PT` / `EN`):** seleção automática do idioma do dispositivo no primeiro arranque e alternância dinâmica na interface.
+- **Início** com destaque, notícias recentes e atalhos para Categorias e Favoritos.
+- **Pesquisa e filtros** com atualização manual, indicação de resultados vazios e opção de tentar novamente em caso de erro.
+- **Detalhe da notícia** com imagem, resumo, texto disponível, fonte, autor e data de publicação. Quando o texto está incompleto, a aplicação avisa o leitor e disponibiliza a ligação para o original, se existir.
+- **Navegação adaptativa** com barra inferior na vertical e barra lateral na horizontal. Na lista de notícias, a pesquisa e os filtros deslocam-se com os resultados quando a altura disponível é reduzida.
+- **Interface em português e inglês** com seleção inicial pelo idioma do dispositivo e preferência guardada localmente.
+
+Os ecrãs de Categorias e Favoritos e a integração com o Supabase estão em desenvolvimento. Já é possível escolher uma categoria diretamente na lista de notícias.
 
 ---
 
-## Arquitetura e Tecnologias
+## Arquitetura e tecnologias
 
-- **UI:** Flutter, Dart, Material 3 (`material_ui`), `OrientationBuilder`
-- **Navegação e Estado:** `Navigator` (rotas nomeadas em `AppRoutes`), `ChangeNotifier` (`AppController`)
-- **Persistência e Integração:** `SharedPreferences`, `http`, `url_launcher`, **Supabase**
-- **Recursos:** `flutter_launcher_icons` (ícone oficial da aplicação a partir do Figma)
+- A interface usa Flutter, Dart e Material 3 (`material_ui`). O `OrientationBuilder` adapta a navegação ao espaço disponível.
+- O `Navigator` usa as rotas nomeadas em `AppRoutes`. O `AppController` gere o idioma e guarda a preferência com `SharedPreferences`.
+- O `NewsApiService` usa `http` para consultar a GNews v4, converte as respostas em objetos `Article` e mantém os resultados em memória durante cinco minutos. A atualização manual ignora a cache.
+- O `url_launcher` abre o artigo original numa aplicação externa.
 
 ```text
 u_fetch/lib/
@@ -30,7 +31,9 @@ u_fetch/lib/
 ├── app_routes.dart      # Rotas nomeadas (Navigator)
 ├── controllers/         # AppController (estado partilhado e idioma)
 ├── idiomas/             # AppStrings (suporte PT/EN)
-├── theme/               # AppTheme (tokens de cor e estilos do Figma)
+├── models/              # Article (dados da notícia e conversão JSON)
+├── services/            # NewsApiService (GNews, cache e tratamento de erros)
+├── theme/               # AppTheme (cores e estilos do Figma)
 ├── screens/             # Home, NewsList, ArticleDetail, Categories, Favorites, Settings
 └── widgets/             # AppShell (NavigationBar/NavigationRail) e cartões reutilizáveis
 ```
@@ -39,28 +42,52 @@ u_fetch/lib/
 
 ## Como executar
 
-### Pré-requisitos
-- **Flutter SDK** instalado e configurado no `PATH`
-- **Android Studio** / **Android SDK** (ou emulador/dispositivo físico Android)
+É necessário ter o **Flutter SDK** no `PATH` com uma versão de Dart compatível com `^3.14.0`, o **Android SDK**, um emulador ou dispositivo Android e uma chave da [GNews](https://gnews.io/).
 
-### Passos
-1. Clonar o repositório:
-   ```bash
-   git clone https://github.com/Rafael-Marques-960/U-Fetch.git
-   ```
-2. Entrar na pasta do projeto Flutter e instalar as dependências:
-   ```bash
-   cd U-Fetch/u_fetch
-   flutter pub get
-   ```
-3. Executar a aplicação num emulador ou dispositivo Android:
-   ```bash
-   flutter run
-   ```
+### 1. Preparar o projeto
+
+Se recebeste o projeto num ZIP, extrai-o, abre a pasta que contém o `pubspec.yaml` e executa apenas `flutter pub get`. Para obter o projeto a partir do GitHub, usa os três comandos seguintes.
+
+```bash
+git clone https://github.com/Rafael-Marques-960/U-Fetch.git
+cd U-Fetch/u_fetch
+flutter pub get
+```
+
+### 2. Configurar a GNews
+
+Executa os restantes comandos dentro de `u_fetch/`. Se ainda não tens um ficheiro `.env`, cria uma cópia de [`.env.example`](u_fetch/.env.example).
+
+```bash
+cp -n .env.example .env
+```
+
+Abre o ficheiro `.env` e substitui `your_gnews_api_key_here` pelo valor da tua chave em `GNEWS_API_KEY`. Podes manter os valores de exemplo do Supabase nesta versão.
+
+O Git ignora o ficheiro `.env`. Mantém a chave pessoal fora do código, do `.env.example` e do ZIP de entrega.
+
+### 3. Executar em Android
+
+```bash
+flutter devices
+flutter run --dart-define-from-file=.env
+```
+
+O Flutter lê a chave durante a compilação. Se aparecer **Chave da API em falta**, confirma o valor de `GNEWS_API_KEY`, termina a execução e volta a executar o comando completo. Com `flutter run` sem a opção `--dart-define-from-file`, a aplicação não recebe a chave do ficheiro.
+
+### Gerar o APK de release
+
+```bash
+flutter build apk --release --dart-define-from-file=.env
+```
+
+O APK fica em `build/app/outputs/flutter-apk/app-release.apk`. O manifesto principal declara a permissão `android.permission.INTERNET`. Uma chave incluída na compilação pode ser extraída do APK, por isso evita publicar um APK com a tua chave pessoal.
 
 ### Análise estática e testes
+
+Os testes usam respostas HTTP simuladas e podem ser executados sem uma chave válida.
+
 ```bash
-cd U-Fetch/u_fetch
 flutter analyze
 flutter test
 ```
@@ -68,5 +95,6 @@ flutter test
 ---
 
 ## Autores
+
 - **Rafael Tavares Marques** (`2024143044`)
 - **Diogo Filipe da Silva Pinto** (`2024152576`)
