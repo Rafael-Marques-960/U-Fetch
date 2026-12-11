@@ -25,6 +25,8 @@ Para arrancar a app apenas com Supabase, pode usar-se `assets/config/supabase.lo
 
 A partir do início, abrir a lista de notícias. Submeter palavras-chave, escolher a categoria e o idioma e usar **Atualizar** para pedir novos resultados. Tocar num artigo abre o detalhe, onde é possível consultar o conteúdo recebido, visitar a fonte original e guardar o artigo nos favoritos.
 
+O Início e a pesquisa usam a GNews e continuam disponíveis se o Supabase falhar. Os ecrãs de Categorias e Favoritos permitem repetir a ligação ao Supabase.
+
 Os parâmetros de compilação podem ser recuperados de uma aplicação cliente. Para uma distribuição pública, a chave GNews deve ficar num serviço que faça os pedidos em nome da app. Em desenvolvimento, utilizar uma chave própria. [Documentação GNews](https://docs.gnews.io/)
 
 ## Verificar

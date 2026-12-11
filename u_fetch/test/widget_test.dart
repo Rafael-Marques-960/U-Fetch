@@ -8,14 +8,68 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:u_fetch/app_routes.dart';
+import 'package:u_fetch/controllers/app_controller.dart';
 import 'package:u_fetch/main.dart';
 import 'package:u_fetch/repositories/user_data_repository.dart';
 import 'package:u_fetch/screens/article_detail_screen.dart';
+import 'package:u_fetch/screens/categories_screen.dart';
 import 'package:u_fetch/screens/news_list_screen.dart';
 import 'package:u_fetch/services/news_api_service.dart';
 import 'package:u_fetch/widgets/sample_news_card.dart';
 
 void main() {
+  testWidgets('GNews opens even if cloud connection fails', (tester) async {
+    SharedPreferences.setMockInitialValues({'u_fetch_locale_code': 'pt'});
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repository = _TestRepository();
+    var connects = 0;
+    final controller = AppController(
+      connectRepository: () async {
+        if (++connects == 1) throw StateError('Supabase unavailable');
+        return repository;
+      },
+    );
+    addTearDown(controller.dispose);
+    final client = MockClient(
+      (_) async => http.Response(
+        '{"articles":[{"title":"Test headline","url":"https://news.test/story"}]}',
+        200,
+      ),
+    );
+    addTearDown(client.close);
+    final newsService = NewsApiService(
+      client: client,
+      apiKey: 'test-key',
+      minInterval: Duration.zero,
+    );
+
+    await tester.pumpWidget(
+      UFetchApp(controller: controller, newsService: newsService),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Test headline'), findsOneWidget);
+    await tester.tap(find.byTooltip('Ver lista de notícias'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NewsListScreen), findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Categorias'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CategoriesScreen), findsOneWidget);
+    final categories = find.byType(CategoriesScreen);
+    await tester.tap(
+      find.descendant(of: categories, matching: find.text('Tentar novamente')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Ciência'), findsOneWidget);
+    expect(connects, 2);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Navigation, language and persisted favorites', (
     WidgetTester tester,
   ) async {
@@ -101,7 +155,7 @@ void main() {
     expect(requests.last.path, '/api/v4/search');
     expect(requests.last.queryParameters, isNot(contains('category')));
     expect(requests.last.queryParameters['lang'], 'pt');
-    expect(requests.last.queryParameters['country'], 'pt');
+    expect(requests.last.queryParameters, isNot(contains('country')));
     expect(requests.last.queryParameters['q'], 'chips');
     expect(find.text('1 resultado encontrado'), findsOneWidget);
 

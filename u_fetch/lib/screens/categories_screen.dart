@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_routes.dart';
 import '../controllers/app_controller.dart';
 import '../idiomas/app_strings.dart';
+import '../repositories/user_data_repository.dart';
 import '../theme/app_theme.dart';
 
 class CategoriesScreen extends StatefulWidget {
@@ -15,18 +16,48 @@ class CategoriesScreen extends StatefulWidget {
 }
 
 class _CategoriesScreenState extends State<CategoriesScreen> {
-  late Future<List<Map<String, dynamic>>> _categories = _load();
+  UserDataRepository? _repository;
+  Future<List<Map<String, dynamic>>>? _categories;
 
-  Future<List<Map<String, dynamic>>> _load() async {
+  @override
+  void initState() {
+    super.initState();
+    _updateRepository();
+    widget.controller.addListener(_onControllerChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
+    super.dispose();
+  }
+
+  void _updateRepository() {
     final repository = widget.controller.repository;
-    if (repository == null) throw StateError('No repository');
-    return repository.categories();
+    _repository = repository;
+    _categories = repository == null
+        ? null
+        : (Future.sync(repository.categories)..ignore());
+  }
+
+  void _onControllerChanged() {
+    if (identical(_repository, widget.controller.repository) &&
+        _repository != null) {
+      return;
+    }
+    setState(() {
+      if (!identical(_repository, widget.controller.repository)) {
+        _updateRepository();
+      }
+    });
   }
 
   void _reload() {
-    setState(() {
-      _categories = _load();
-    });
+    if (_repository == null) {
+      widget.controller.loadFavorites();
+    } else {
+      setState(_updateRepository);
+    }
   }
 
   @override
@@ -47,10 +78,15 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _categories,
         builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
+          final connecting =
+              _repository == null &&
+              widget.controller.favoritesLoadState ==
+                  FavoritesLoadState.loading;
+          if (connecting ||
+              snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (snapshot.hasError) {
+          if (_repository == null || snapshot.hasError) {
             return _message(
               strings.categoriesError,
               icon: Icons.cloud_off_outlined,

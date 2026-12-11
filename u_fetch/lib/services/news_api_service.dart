@@ -112,7 +112,6 @@ class NewsApiService {
     final uri = Uri.https('gnews.io', '/api/v4/$endpoint', {
       if (!isSearch) 'category': category ?? 'general',
       'lang': ?query.language,
-      if (query.language == 'pt') 'country': 'pt',
       if (query.keywords.isNotEmpty) 'q': query.keywords,
       'max': '10',
       'nullable': 'description,content,image',

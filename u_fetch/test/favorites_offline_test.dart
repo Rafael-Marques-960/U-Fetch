@@ -139,6 +139,10 @@ class _OfflineRepository implements UserDataRepository {
       throw http.ClientException('Offline');
 
   @override
+  Future<List<Map<String, dynamic>>> categories() async =>
+      throw http.ClientException('Offline');
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

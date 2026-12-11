@@ -172,9 +172,13 @@ class AppStrings {
   String get appLanguage => _isPt ? 'Idioma da aplicação' : 'App language';
   String get portuguese => _isPt ? 'Português' : 'Portuguese';
   String get english => _isPt ? 'Inglês' : 'English';
-  String get settingsPlaceholderNote => ptEn(
-    'A preferência fica guardada no dispositivo e na nuvem.',
-    'The preference is saved on the device and in the cloud.',
+  String get languageSyncNote => ptEn(
+    'A preferência fica guardada neste dispositivo e sincroniza quando o Supabase está disponível.',
+    'The preference is saved on this device and syncs when Supabase is available.',
+  );
+  String get languageSyncPending => ptEn(
+    'Idioma guardado neste dispositivo. Sincronização pendente.',
+    'Language saved on this device. Sync pending.',
   );
 
   String categoriesAvailable(int count) => ptEn(

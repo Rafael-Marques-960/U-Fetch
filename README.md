@@ -73,7 +73,9 @@ flutter devices
 flutter run --dart-define-from-file=.env
 ```
 
-O Flutter lê o ficheiro `.env` durante a compilação. Se o arranque indicar configuração do Supabase em falta, verifica os dois campos `SUPABASE_*`. Se as notícias indicarem chave em falta, verifica `GNEWS_API_KEY`. Após corrigir o ficheiro, termina a execução e volta a executar o comando completo.
+O Flutter lê o ficheiro `.env` durante a compilação. O Início e a pesquisa funcionam com a GNews mesmo que o Supabase esteja indisponível. Se Categorias ou Favoritos não ligarem, confirma os dois campos `SUPABASE_*` e usa **Tentar novamente** quando a ligação voltar. Se as notícias indicarem chave em falta, verifica `GNEWS_API_KEY`. Após corrigir o ficheiro, termina a execução e volta a executar o comando completo.
+
+Uma alteração de idioma fica guardada no dispositivo e permanece pendente se a sincronização falhar. A app tenta sincronizá-la no próximo arranque e permite repetir a tentativa em **Definições**.
 
 ### Gerar o APK de release
 

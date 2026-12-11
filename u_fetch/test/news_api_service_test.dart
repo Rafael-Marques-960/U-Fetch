@@ -65,7 +65,6 @@ void main() {
     expect(requests.single.queryParameters, {
       'category': 'technology',
       'lang': 'pt',
-      'country': 'pt',
       'max': '10',
       'nullable': 'description,content,image',
       if (kIsWeb) 'apikey': 'test-key',
