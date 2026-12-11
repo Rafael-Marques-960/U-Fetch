@@ -59,9 +59,39 @@ class AppStrings {
   // Detail
   String get articleDetail => _isPt ? 'Notícia' : 'Article';
   String get backToList => _isPt ? 'Regressar à lista' : 'Back to list';
+  String get sourceLabel => _isPt ? 'Fonte' : 'Source';
+  String get authorLabel => _isPt ? 'Por' : 'By';
+  String get summaryLabel => _isPt ? 'Resumo' : 'Summary';
+  String get contentLabel => _isPt ? 'Conteúdo disponível' : 'Available content';
+  String get partialContentNotice => _isPt
+      ? 'Conteúdo resumido pela fonte. Abre o artigo original para ler o texto completo.'
+      : 'Content summarized by the source. Open the original article to read the full text.';
+  String get openOriginalArticle =>
+      _isPt ? 'Abrir notícia original' : 'Open original article';
+  String get cannotOpenUrl => _isPt
+      ? 'Não foi possível abrir o endereço da notícia.'
+      : 'Could not open the article URL.';
   String get sampleBody => _isPt
       ? 'Ecrã de detalhe provisório para validar o fluxo de navegação entre a lista e o detalhe.'
       : 'Placeholder detail screen to verify navigation between the list and detail view.';
+
+  // Errors
+  String get retry => _isPt ? 'Tentar novamente' : 'Try again';
+  String get errorMissingApiKey => _isPt
+      ? 'Chave da API em falta. Adiciona GNEWS_API_KEY ao ficheiro .env e executa com --dart-define-from-file=.env.'
+      : 'Missing API key. Add GNEWS_API_KEY to .env and run with --dart-define-from-file=.env.';
+  String get errorNoInternet => _isPt
+      ? 'Sem ligação à Internet ou tempo limite excedido. Verifica a rede e tenta novamente.'
+      : 'No Internet connection or request timed out. Check your network and try again.';
+  String get errorServiceUnavailable => _isPt
+      ? 'O serviço de notícias está temporariamente indisponível.'
+      : 'The news service is temporarily unavailable.';
+  String get errorInvalidResponse => _isPt
+      ? 'A resposta recebida do servidor não é válida.'
+      : 'The server returned an invalid response.';
+  String get errorUnknown => _isPt
+      ? 'Ocorreu um erro inesperado ao carregar as notícias.'
+      : 'An unexpected error occurred while loading news.';
 
   // Settings
   String get appLanguage => _isPt ? 'Idioma da aplicação' : 'App language';

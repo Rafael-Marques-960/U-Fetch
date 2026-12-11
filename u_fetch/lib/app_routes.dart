@@ -1,12 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'controllers/app_controller.dart';
-import 'idiomas/app_strings.dart';
+import 'models/article.dart';
 import 'screens/article_detail_screen.dart';
 import 'screens/news_list_screen.dart';
-import 'theme/app_theme.dart';
 import 'widgets/app_shell.dart';
-import 'widgets/sample_news_card.dart';
 
 class AppRoutes {
   static const String home = '/';
@@ -19,30 +17,32 @@ class AppRoutes {
   ) {
     switch (settings.name) {
       case newsList:
+        final category = settings.arguments is String
+            ? settings.arguments as String
+            : 'all';
         return MaterialPageRoute(
           settings: settings,
-          builder: (_) => NewsListScreen(controller: controller),
+          builder: (_) => NewsListScreen(
+            controller: controller,
+            initialCategory: category,
+          ),
         );
       case articleDetail:
-        final strings = AppStrings(controller.locale);
-        final item = settings.arguments is SampleNewsItem
-            ? settings.arguments as SampleNewsItem
-            : SampleNewsItem(
-                title: settings.arguments is String
-                    ? settings.arguments as String
-                    : strings.sampleHeroTitle,
-                summary: strings.sampleHeroSummary,
-                meta: strings.sampleHeroMeta,
-                categoryLabel: strings.catTech,
-                categoryColor: AppTheme.catTechnology,
-                icon: Icons.memory_outlined,
-              );
+        final article = settings.arguments is Article
+            ? settings.arguments as Article
+            : null;
+        if (article != null) {
+          return MaterialPageRoute(
+            settings: settings,
+            builder: (_) => ArticleDetailScreen(
+              controller: controller,
+              article: article,
+            ),
+          );
+        }
         return MaterialPageRoute(
           settings: settings,
-          builder: (_) => ArticleDetailScreen(
-            controller: controller,
-            item: item,
-          ),
+          builder: (_) => AppShell(controller: controller),
         );
       case home:
       default:

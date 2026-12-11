@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../app_routes.dart';
 import '../controllers/app_controller.dart';
 import '../idiomas/app_strings.dart';
+import '../models/article.dart';
+import '../services/news_api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/sample_news_card.dart';
 
@@ -10,9 +12,11 @@ class NewsListScreen extends StatefulWidget {
   const NewsListScreen({
     super.key,
     required this.controller,
+    this.initialCategory = 'all',
   });
 
   final AppController controller;
+  final String initialCategory;
 
   @override
   State<NewsListScreen> createState() => _NewsListScreenState();
@@ -20,15 +24,20 @@ class NewsListScreen extends StatefulWidget {
 
 class _NewsListScreenState extends State<NewsListScreen> {
   final TextEditingController _searchController = TextEditingController();
-  String _selectedCategory = 'all';
+  late String _selectedCategory;
   String _selectedLanguage = 'all';
+  List<Article> _articles = const [];
+  bool _loading = true;
+  Object? _error;
 
   @override
   void initState() {
     super.initState();
+    _selectedCategory = widget.initialCategory;
     _searchController.addListener(() {
       if (mounted) setState(() {});
     });
+    _fetchNews();
   }
 
   @override
@@ -37,64 +46,44 @@ class _NewsListScreenState extends State<NewsListScreen> {
     super.dispose();
   }
 
-  List<SampleNewsItem> _allItems(AppStrings strings) {
-    return [
-      SampleNewsItem(
-        title: strings.sampleHeroTitle,
-        summary: strings.sampleHeroSummary,
-        meta: strings.sampleHeroMeta,
-        categoryLabel: strings.catTech,
-        categoryColor: AppTheme.catTechnology,
-        icon: Icons.memory_outlined,
-        categoryId: 'technology',
-        language: 'pt',
-      ),
-      SampleNewsItem(
-        title: strings.sampleCard1Title,
-        summary: strings.sampleCard1Summary,
-        meta: strings.sampleCard1Meta,
-        categoryLabel: strings.catBusiness,
-        categoryColor: AppTheme.catBusiness,
-        icon: Icons.trending_up_rounded,
-        categoryId: 'business',
-        language: 'pt',
-      ),
-      SampleNewsItem(
-        title: strings.sampleCard2Title,
-        summary: strings.sampleCard2Summary,
-        meta: strings.sampleCard2Meta,
-        categoryLabel: strings.catSports,
-        categoryColor: AppTheme.catSports,
-        icon: Icons.emoji_events_outlined,
-        categoryId: 'sports',
-        language: 'pt',
-      ),
-      SampleNewsItem(
-        title: 'AI chips cut datacenter power consumption by 40%',
-        summary: 'Photonic interconnects reduce thermal load in training clusters.',
-        meta: 'TechCrunch · 2h ago',
-        categoryLabel: strings.catTech,
-        categoryColor: AppTheme.catTechnology,
-        icon: Icons.memory_outlined,
-        categoryId: 'technology',
-        language: 'en',
-      ),
-    ];
-  }
+  Future<void> _fetchNews({bool forceRefresh = false}) async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
 
-  List<SampleNewsItem> _filteredItems(AppStrings strings) {
-    final query = _searchController.text.trim().toLowerCase();
-    return _allItems(strings).where((item) {
-      final matchesCategory =
-          _selectedCategory == 'all' || item.categoryId == _selectedCategory;
-      final matchesLanguage =
-          _selectedLanguage == 'all' || item.language == _selectedLanguage;
-      final matchesQuery = query.isEmpty ||
-          item.title.toLowerCase().contains(query) ||
-          item.summary.toLowerCase().contains(query) ||
-          item.meta.toLowerCase().contains(query);
-      return matchesCategory && matchesLanguage && matchesQuery;
-    }).toList(growable: false);
+    try {
+      final query = _searchController.text.trim();
+      final languageParam =
+          _selectedLanguage == 'all' ? null : _selectedLanguage;
+      final categoryParam =
+          _selectedCategory == 'all' ? 'general' : _selectedCategory;
+
+      final results = query.isNotEmpty
+          ? await widget.controller.newsApiService.searchArticles(
+              query: query,
+              language: languageParam,
+              max: 15,
+              forceRefresh: forceRefresh,
+            )
+          : await widget.controller.newsApiService.fetchTopHeadlines(
+              category: categoryParam,
+              language: languageParam,
+              max: 15,
+              forceRefresh: forceRefresh,
+            );
+      if (!mounted) return;
+      setState(() {
+        _articles = results;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e;
+        _loading = false;
+      });
+    }
   }
 
   void _clearFilters() {
@@ -103,23 +92,20 @@ class _NewsListScreenState extends State<NewsListScreen> {
       _selectedCategory = 'all';
       _selectedLanguage = 'all';
     });
-  }
-
-  Future<void> _refresh() async {
-    if (!mounted) return;
-    setState(() {});
+    _fetchNews(forceRefresh: true);
   }
 
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings(widget.controller.locale);
-    final items = _filteredItems(strings);
 
     final categories = [
       ('all', strings.allOption),
       ('technology', strings.catTech),
       ('business', strings.catBusiness),
       ('sports', strings.catSports),
+      ('science', strings.ptEn('Ciência', 'Science')),
+      ('world', strings.ptEn('Mundo', 'World')),
     ];
     final languages = [
       ('all', strings.allOption),
@@ -133,7 +119,7 @@ class _NewsListScreenState extends State<NewsListScreen> {
         actions: [
           IconButton(
             tooltip: strings.refresh,
-            onPressed: _refresh,
+            onPressed: () => _fetchNews(forceRefresh: true),
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -145,6 +131,8 @@ class _NewsListScreenState extends State<NewsListScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: TextField(
               controller: _searchController,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _fetchNews(forceRefresh: true),
               decoration: InputDecoration(
                 hintText: strings.searchHint,
                 prefixIcon: const Icon(Icons.search),
@@ -162,7 +150,10 @@ class _NewsListScreenState extends State<NewsListScreen> {
                 suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(
                         tooltip: strings.clearSearch,
-                        onPressed: _searchController.clear,
+                        onPressed: () {
+                          _searchController.clear();
+                          _fetchNews(forceRefresh: true);
+                        },
                         icon: const Icon(Icons.clear),
                       )
                     : null,
@@ -194,7 +185,11 @@ class _NewsListScreenState extends State<NewsListScreen> {
                   selected: _selectedCategory == id,
                   label: Text(label),
                   selectedColor: AppTheme.primaryContainer,
-                  onSelected: (_) => setState(() => _selectedCategory = id),
+                  onSelected: (_) {
+                    _searchController.clear();
+                    setState(() => _selectedCategory = id);
+                    _fetchNews();
+                  },
                 );
               },
             ),
@@ -225,83 +220,131 @@ class _NewsListScreenState extends State<NewsListScreen> {
                   selected: _selectedLanguage == id,
                   label: Text(label),
                   selectedColor: AppTheme.primaryContainer,
-                  onSelected: (_) => setState(() => _selectedLanguage = id),
+                  onSelected: (_) {
+                    setState(() => _selectedLanguage = id);
+                    _fetchNews();
+                  },
                 );
               },
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-            child: Text(
-              strings.resultsCount(items.length),
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: AppTheme.onSurfaceVariant,
+          if (!_loading && _error == null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+              child: Text(
+                strings.resultsCount(_articles.length),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
           Expanded(
             child: RefreshIndicator(
-              onRefresh: _refresh,
-              child: items.isEmpty
-                  ? ListView(
-                      padding: const EdgeInsets.all(24),
-                      children: [
-                        const SizedBox(height: 32),
-                        const Icon(
-                          Icons.search_off_outlined,
-                          size: 48,
-                          color: AppTheme.primary,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          strings.noResults,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.onSurface,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          strings.tryAnotherFilter,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: AppTheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Center(
-                          child: OutlinedButton.icon(
-                            onPressed: _clearFilters,
-                            icon: const Icon(Icons.clear_all),
-                            label: Text(strings.clearFilters),
-                          ),
-                        ),
-                      ],
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                      itemCount: items.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (context, index) {
-                        final item = items[index];
-                        return SampleNewsCard(
-                          item: item,
-                          onTap: () => Navigator.pushNamed(
-                            context,
-                            AppRoutes.articleDetail,
-                            arguments: item,
-                          ),
-                        );
-                      },
-                    ),
+              onRefresh: () => _fetchNews(forceRefresh: true),
+              child: _buildBody(strings),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildBody(AppStrings strings) {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_error != null) {
+      final message = _error is NewsApiException
+          ? (_error as NewsApiException).localizedMessage(strings)
+          : strings.errorUnknown;
+      return ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          const SizedBox(height: 32),
+          const Icon(
+            Icons.wifi_off_outlined,
+            size: 48,
+            color: AppTheme.primary,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+              color: AppTheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Center(
+            child: FilledButton.icon(
+              onPressed: () => _fetchNews(forceRefresh: true),
+              icon: const Icon(Icons.refresh),
+              label: Text(strings.retry),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (_articles.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          const SizedBox(height: 32),
+          const Icon(
+            Icons.search_off_outlined,
+            size: 48,
+            color: AppTheme.primary,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            strings.noResults,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            strings.tryAnotherFilter,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppTheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 16),
+          Center(
+            child: OutlinedButton.icon(
+              onPressed: _clearFilters,
+              icon: const Icon(Icons.clear_all),
+              label: Text(strings.clearFilters),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      itemCount: _articles.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      itemBuilder: (context, index) {
+        final article = _articles[index];
+        return ArticleCard(
+          article: article,
+          strings: strings,
+          onTap: () => Navigator.pushNamed(
+            context,
+            AppRoutes.articleDetail,
+            arguments: article,
+          ),
+        );
+      },
     );
   }
 }
