@@ -299,7 +299,7 @@ void main() {
 
   testWidgets('Category route, landscape selection and retry', (tester) async {
     SharedPreferences.setMockInitialValues({'u_fetch_locale_code': 'en'});
-    tester.view.physicalSize = const Size(915, 412);
+    tester.view.physicalSize = const Size(1024, 600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -358,6 +358,55 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Compact landscape navigation works at 200 percent text size', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'u_fetch_locale_code': 'pt'});
+    tester.view.physicalSize = const Size(800, 320);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    final client = MockClient(
+      (_) async => http.Response(
+        '{"articles":[{"title":"Test headline","url":"https://news.test/story"}]}',
+        200,
+      ),
+    );
+    addTearDown(client.close);
+    await tester.pumpWidget(
+      UFetchApp(
+        repository: _TestRepository(),
+        newsService: NewsApiService(
+          client: client,
+          apiKey: 'test-key',
+          minInterval: Duration.zero,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final settings = find.descendant(
+      of: find.byType(NavigationRail),
+      matching: find.text('Definições'),
+    );
+    await tester.ensureVisible(settings);
+    await tester.pumpAndSettle();
+    expect(settings.hitTestable(), findsOneWidget);
+    await tester.tap(settings);
+    await tester.pumpAndSettle();
+    expect(find.text('Idioma da aplicação'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    tester.view.physicalSize = const Size(320, 720);
+    await tester.pumpAndSettle();
+    expect(find.text('Idioma da aplicação'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('News list stays usable in landscape with the keyboard open', (
     WidgetTester tester,
   ) async {
@@ -402,6 +451,10 @@ void main() {
     await tester.ensureVisible(result);
     await tester.pumpAndSettle();
     expect(result.hitTestable(), findsOneWidget);
+    expect(find.byType(ArticleContent), findsNothing);
+    await tester.tap(result);
+    await tester.pumpAndSettle();
+    expect(find.byType(ArticleDetailScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
