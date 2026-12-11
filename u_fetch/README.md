@@ -1,17 +1,37 @@
-# u_fetch
+# U-Fetch
 
-A new Flutter project.
+## Executar o projeto
 
-## Getting Started
+Na pasta `u_fetch`, criar o ficheiro local `supabase.local.json` com estes três campos. Usar o URL e a chave publicável do projeto Supabase do grupo e uma chave da conta GNews.
 
-This project is a starting point for a Flutter application.
+```json
+{
+  "SUPABASE_URL": "https://PROJECT_REF.supabase.co",
+  "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_...",
+  "GNEWS_API_KEY": "..."
+}
+```
 
-A few resources to get you started if this is your first Flutter project:
+```sh
+flutter pub get
+flutter run -d chrome --dart-define-from-file=supabase.local.json
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+No Android, escolher o dispositivo apresentado por `flutter devices` e substituir `chrome` pelo respetivo identificador. O Supabase precisa de ter autenticação anónima ativa e as tabelas do projeto configuradas. Depois de alterar os parâmetros, reiniciar a execução do Flutter.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+O perfil local **U-Fetch (Chrome)** do VS Code utiliza o mesmo ficheiro. Para arrancar a app apenas com Supabase, pode usar-se `assets/config/supabase.local.json` com os dois campos `SUPABASE_*` e executar `flutter run -d chrome`. A chave GNews fica fora dos assets e do Git. A app indica quando falta configurar o acesso às notícias.
+
+## Consultar notícias
+
+A partir do início, abrir a lista de notícias. Submeter palavras-chave, escolher a categoria e o idioma e usar **Atualizar** para pedir novos resultados. Tocar num artigo abre o detalhe, onde é possível consultar o conteúdo recebido, visitar a fonte original e guardar o artigo nos favoritos.
+
+Os parâmetros de compilação podem ser recuperados de uma aplicação cliente. Para uma distribuição pública, a chave GNews deve ficar num serviço que faça os pedidos em nome da app. Em desenvolvimento, utilizar uma chave própria. [Documentação GNews](https://docs.gnews.io/)
+
+## Verificar
+
+```sh
+flutter analyze
+flutter test
+```
+
+Os testes de notícias utilizam respostas HTTP controladas para reproduzir resultados, listas vazias e falhas. Um pedido com uma chave válida verifica separadamente a disponibilidade e a quota da conta GNews.
