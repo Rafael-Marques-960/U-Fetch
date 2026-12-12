@@ -18,6 +18,7 @@ class CategoriesScreen extends StatefulWidget {
 class _CategoriesScreenState extends State<CategoriesScreen> {
   UserDataRepository? _repository;
   Future<List<Map<String, dynamic>>>? _categories;
+  late String _languageCode = widget.controller.locale.languageCode;
 
   @override
   void initState() {
@@ -41,11 +42,14 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   }
 
   void _onControllerChanged() {
+    final languageCode = widget.controller.locale.languageCode;
     if (identical(_repository, widget.controller.repository) &&
-        _repository != null) {
+        _repository != null &&
+        languageCode == _languageCode) {
       return;
     }
     setState(() {
+      _languageCode = languageCode;
       if (!identical(_repository, widget.controller.repository)) {
         _updateRepository();
       }
@@ -84,7 +88,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   FavoritesLoadState.loading;
           if (connecting ||
               snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: strings.loadingNews,
+              ),
+            );
           }
           if (_repository == null || snapshot.hasError) {
             return _message(
@@ -135,7 +143,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           itemCount: categories.length,
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: landscape ? 2 : 1,
-            mainAxisExtent: 80,
+            mainAxisExtent: MediaQuery.textScalerOf(context).scale(80),
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
           ),
@@ -179,7 +187,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   Widget _message(String text, {required IconData icon, Widget? action}) {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,

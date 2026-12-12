@@ -44,21 +44,18 @@ class _DatabaseStartupState extends State<DatabaseStartup> {
     final client = Supabase.instance.client;
     final auth = client.auth;
     if (auth.currentSession == null) {
-      await auth.signInAnonymously();
+      await auth.signInAnonymously().timeout(const Duration(seconds: 8));
     }
     if (!mounted || auth.currentUser == null) {
       throw StateError('No signed-in user');
     }
     _connectedUserId = auth.currentUser!.id;
-    _authSubscription ??= auth.onAuthStateChange.listen(
-      (_) {
-        if (auth.currentUser?.id != _connectedUserId) {
-          _controller.disconnectRepository();
-        }
-      },
-      // The SDK handles transient refresh failures. Keep the cached session.
-      onError: (Object _) {},
-    );
+    _authSubscription ??= auth.onAuthStateChange.listen((_) {
+      if (auth.currentUser?.id != _connectedUserId) {
+        _controller.disconnectRepository();
+        _controller.loadFavorites();
+      }
+    }, onError: (Object _) {});
     return UserDataRepository(client);
   }
 

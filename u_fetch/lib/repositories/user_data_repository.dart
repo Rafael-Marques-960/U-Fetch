@@ -83,7 +83,8 @@ class UserDataRepository {
     row['user_id'] = _userId;
     await client
         .from('favorites')
-        .upsert(row, onConflict: 'user_id,article_id');
+        .upsert(row, onConflict: 'user_id,article_id')
+        .timeout(const Duration(seconds: 8));
   }
 
   Future<void> removeFavorite(String articleId) async {
@@ -91,7 +92,8 @@ class UserDataRepository {
         .from('favorites')
         .delete()
         .eq('user_id', _userId)
-        .eq('article_id', articleId);
+        .eq('article_id', articleId)
+        .timeout(const Duration(seconds: 8));
   }
 
   Future<String?> language() async {

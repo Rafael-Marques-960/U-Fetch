@@ -28,10 +28,6 @@ class FavoriteButton extends StatelessWidget {
   static const _cardBookmarkAsset = 'assets/icons/card-bookmark.svg';
   static const _detailBookmarkAsset = 'assets/icons/saved-bookmark.svg';
   static const _removeFavoriteAsset = 'assets/icons/remove-favorite.svg';
-  static const _spinner = SizedBox.square(
-    dimension: 18,
-    child: CircularProgressIndicator(strokeWidth: 2),
-  );
 
   bool get _offersUndo =>
       variant == FavoriteButtonVariant.favoritesBookmark ||
@@ -79,6 +75,13 @@ class FavoriteButton extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final strings = AppStrings(controller.locale);
+        final spinner = SizedBox.square(
+          dimension: 18,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            semanticsLabel: strings.loadingNews,
+          ),
+        );
         final saved = controller.isFavorite(article.id);
         final pending = controller.isFavoritePending(article.id);
         final loadState = controller.favoritesLoadState;
@@ -103,7 +106,7 @@ class FavoriteButton extends StatelessWidget {
               backgroundColor: const Color(0xFFF9DEDC),
               side: const BorderSide(color: error),
             ),
-            icon: pending ? _spinner : SvgPicture.asset(_removeFavoriteAsset),
+            icon: pending ? spinner : SvgPicture.asset(_removeFavoriteAsset),
             label: Text(strings.remove),
           );
         }
@@ -120,7 +123,7 @@ class FavoriteButton extends StatelessWidget {
         final showSpinner = pending || loadState == FavoritesLoadState.loading;
         final Widget icon;
         if (showSpinner) {
-          icon = _spinner;
+          icon = spinner;
         } else if (saved) {
           final asset = isDetail ? _detailBookmarkAsset : _cardBookmarkAsset;
           icon = SvgPicture.asset(asset);

@@ -251,9 +251,7 @@ class AppController extends ChangeNotifier {
   Future<void> _syncLanguage() {
     _localeSync = _localeSync
         .then((_) => _syncLanguageOnce())
-        .catchError(
-          (Object _) {}, // Keep a pending choice for the next attempt.
-        );
+        .catchError((Object _) {});
     return _localeSync;
   }
 

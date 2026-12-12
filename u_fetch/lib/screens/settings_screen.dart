@@ -10,6 +10,13 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     final strings = AppStrings(controller.locale);
     final currentCode = controller.locale.languageCode.toLowerCase();
 

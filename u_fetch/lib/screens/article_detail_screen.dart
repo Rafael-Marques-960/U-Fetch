@@ -139,6 +139,7 @@ class ArticleContent extends StatelessWidget {
                         ? _heroIcon(item)
                         : Image.network(
                             imageUrl,
+                            semanticLabel: item.title,
                             fit: BoxFit.contain,
                             webHtmlElementStrategy:
                                 WebHtmlElementStrategy.fallback,
@@ -157,6 +158,7 @@ class ArticleContent extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             child: Image.network(
               imageUrl,
+              semanticLabel: item.title,
               height: 140,
               fit: BoxFit.cover,
               webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
@@ -203,15 +205,30 @@ class ArticleContent extends StatelessWidget {
         ],
         if (inFavorites || item.sample != null || originalButton != null) ...[
           const SizedBox(height: 12),
-          _notice(
-            label: inFavorites
-                ? strings.favoritesSavedOnline
-                : originalButton != null
-                ? strings.articleSourceNotice
-                : strings.sampleArticleNotice,
-            asset: inFavorites
-                ? 'assets/icons/cloud-detail.svg'
-                : 'assets/icons/information.svg',
+          ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) {
+              final loadState = controller.favoritesLoadState;
+              final savedOnline =
+                  inFavorites && loadState == FavoritesLoadState.ready;
+              final String label;
+              if (savedOnline) {
+                label = strings.favoritesSavedOnline;
+              } else if (inFavorites &&
+                  loadState == FavoritesLoadState.offline) {
+                label = strings.favoritesSavedLocally;
+              } else if (originalButton != null) {
+                label = strings.articleSourceNotice;
+              } else {
+                label = strings.sampleArticleNotice;
+              }
+              return _notice(
+                label: label,
+                asset: savedOnline
+                    ? 'assets/icons/cloud-detail.svg'
+                    : 'assets/icons/information.svg',
+              );
+            },
           ),
         ],
         if (!compact && originalButton != null) ...[

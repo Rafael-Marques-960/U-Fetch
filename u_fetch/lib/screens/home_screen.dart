@@ -160,7 +160,7 @@ class _HomeScreenState extends State<HomeScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               children: [
-                if (loading)
+                if (loading && articles.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 48),
                     child: Center(
@@ -395,10 +395,10 @@ class _FeaturedHeroCard extends StatelessWidget {
                   color: AppTheme.onSurface,
                 ),
               ),
-              if (item.summary.isNotEmpty) ...[
+              if (item.summaryOrContent.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text(
-                  item.summary,
+                  item.summaryOrContent,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(

@@ -70,6 +70,64 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Categories retry works in compact landscape at 200 percent', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'u_fetch_locale_code': 'pt'});
+    tester.view.physicalSize = const Size(568, 320);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    var connects = 0;
+    final controller = AppController(
+      connectRepository: () async {
+        if (++connects == 1) throw StateError('Supabase unavailable');
+        return _TestRepository();
+      },
+    );
+    addTearDown(controller.dispose);
+    final client = MockClient(
+      (_) async => http.Response('{"articles":[]}', 200),
+    );
+    addTearDown(client.close);
+    await tester.pumpWidget(
+      UFetchApp(
+        controller: controller,
+        newsService: NewsApiService(
+          client: client,
+          apiKey: 'test-key',
+          minInterval: Duration.zero,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Categorias'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final retry = find.descendant(
+      of: find.byType(CategoriesScreen),
+      matching: find.text('Tentar novamente'),
+    );
+    await tester.ensureVisible(retry);
+    await tester.pumpAndSettle();
+    expect(retry.hitTestable(), findsOneWidget);
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(connects, 2);
+    expect(find.textContaining('2 categorias disponíveis'), findsOneWidget);
+    expect(retry, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Navigation, language and persisted favorites', (
     WidgetTester tester,
   ) async {

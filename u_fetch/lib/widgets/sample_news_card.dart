@@ -64,6 +64,8 @@ class SampleNewsItem {
   final String summary;
   final String content;
 
+  String get summaryOrContent => summary.isNotEmpty ? summary : content;
+
   String? categoryLabel(AppStrings strings) => switch (sample) {
     SampleNews.quantum => strings.catTech,
     SampleNews.exports => strings.catBusiness,
@@ -160,10 +162,10 @@ class SampleNewsCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (!compact) ...[
+              ...[
                 Container(
-                  width: 72,
-                  height: 72,
+                  width: compact ? 56 : 72,
+                  height: compact ? 56 : 72,
                   decoration: BoxDecoration(
                     color: categoryColor.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(10),
@@ -177,8 +179,11 @@ class SampleNewsCard extends StatelessWidget {
                             fit: BoxFit.cover,
                             webHtmlElementStrategy:
                                 WebHtmlElementStrategy.fallback,
-                            errorBuilder: (_, _, _) =>
-                                Icon(item.icon, size: 30, color: categoryColor),
+                            errorBuilder: (_, _, _) => Icon(
+                              item.icon,
+                              size: compact ? 24 : 30,
+                              color: categoryColor,
+                            ),
                           ),
                         )
                       : switch (item.sample) {
@@ -188,7 +193,11 @@ class SampleNewsCard extends StatelessWidget {
                           SampleNews.football => SvgPicture.asset(
                             'assets/icons/category-sports.svg',
                           ),
-                          _ => Icon(item.icon, size: 30, color: categoryColor),
+                          _ => Icon(
+                            item.icon,
+                            size: compact ? 24 : 30,
+                            color: categoryColor,
+                          ),
                         },
                 ),
                 const SizedBox(width: 10),
@@ -248,10 +257,10 @@ class SampleNewsCard extends StatelessWidget {
                         ),
                       ),
                     ],
-                    if (item.summary.isNotEmpty) ...[
+                    if (item.summaryOrContent.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(
-                        item.summary,
+                        item.summaryOrContent,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(

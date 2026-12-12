@@ -9,7 +9,6 @@ import '../screens/settings_screen.dart';
 import '../services/news_api_service.dart';
 import '../theme/app_theme.dart';
 
-/// Adaptive root shell using NavigationBar in portrait and NavigationRail in landscape.
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.controller, required this.service});
 
@@ -31,6 +30,13 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) => _buildShell(context),
+    );
+  }
+
+  Widget _buildShell(BuildContext context) {
     final strings = AppStrings(widget.controller.locale);
     final pages = [
       HomeScreen(
@@ -69,49 +75,61 @@ class _AppShellState extends State<AppShell> {
     return OrientationBuilder(
       builder: (context, orientation) {
         final landscape = orientation == Orientation.landscape;
-        return Scaffold(
-          body: Row(
-            children: [
-              if (landscape) ...[
-                NavigationRail(
-                  selectedIndex: _selectedIndex,
-                  onDestinationSelected: _selectTab,
-                  backgroundColor: AppTheme.surface,
-                  indicatorColor: AppTheme.primaryContainer,
-                  labelType: NavigationRailLabelType.all,
-                  scrollable: true,
-                  destinations: destinations
-                      .map(
-                        (d) => NavigationRailDestination(
-                          icon: d.icon,
-                          selectedIcon: d.selectedIcon,
-                          label: Text(d.label),
-                        ),
-                      )
-                      .toList(growable: false),
-                ),
-                const VerticalDivider(width: 1, color: AppTheme.surfaceVariant),
-              ],
-              Expanded(
-                key: const ValueKey('app-pages'),
-                child: IndexedStack(index: _selectedIndex, children: pages),
-              ),
-            ],
-          ),
-          bottomNavigationBar: landscape
-              ? null
-              : Container(
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: AppTheme.surfaceVariant, width: 1),
-                    ),
-                  ),
-                  child: NavigationBar(
+        return PopScope(
+          canPop: _selectedIndex == 0,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _selectTab(0);
+          },
+          child: Scaffold(
+            body: Row(
+              children: [
+                if (landscape) ...[
+                  NavigationRail(
                     selectedIndex: _selectedIndex,
                     onDestinationSelected: _selectTab,
-                    destinations: destinations,
+                    backgroundColor: AppTheme.surface,
+                    indicatorColor: AppTheme.primaryContainer,
+                    labelType: NavigationRailLabelType.all,
+                    scrollable: true,
+                    destinations: destinations
+                        .map(
+                          (d) => NavigationRailDestination(
+                            icon: d.icon,
+                            selectedIcon: d.selectedIcon,
+                            label: Text(d.label),
+                          ),
+                        )
+                        .toList(growable: false),
                   ),
+                  const VerticalDivider(
+                    width: 1,
+                    color: AppTheme.surfaceVariant,
+                  ),
+                ],
+                Expanded(
+                  key: const ValueKey('app-pages'),
+                  child: IndexedStack(index: _selectedIndex, children: pages),
                 ),
+              ],
+            ),
+            bottomNavigationBar: landscape
+                ? null
+                : Container(
+                    decoration: const BoxDecoration(
+                      border: Border(
+                        top: BorderSide(
+                          color: AppTheme.surfaceVariant,
+                          width: 1,
+                        ),
+                      ),
+                    ),
+                    child: NavigationBar(
+                      selectedIndex: _selectedIndex,
+                      onDestinationSelected: _selectTab,
+                      destinations: destinations,
+                    ),
+                  ),
+          ),
         );
       },
     );

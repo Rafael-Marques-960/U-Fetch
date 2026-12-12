@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Design tokens extracted from the U-Fetch Figma file.
 class AppTheme {
   static const Color primary = Color(0xFF1B4D89);
   static const Color primaryDark = Color(0xFF0E325E);
@@ -42,9 +41,7 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
-        shape: Border(
-          bottom: BorderSide(color: surfaceVariant, width: 1),
-        ),
+        shape: Border(bottom: BorderSide(color: surfaceVariant, width: 1)),
       ),
       cardTheme: CardThemeData(
         color: surface,

@@ -9,10 +9,8 @@ class AppStrings {
 
   bool get _isPt => locale.languageCode.toLowerCase() == 'pt';
 
-  /// Helper direto para qualquer texto bilingue com operador ternário.
   String ptEn(String pt, String en) => _isPt ? pt : en;
 
-  // App & navigation
   String get appTitle => 'U-Fetch';
   String get langCode => _isPt ? 'PT' : 'EN';
   String get navHome => _isPt ? 'Início' : 'Home';
@@ -21,7 +19,6 @@ class AppStrings {
   String get navFavorites => _isPt ? 'Favoritos' : 'Favorites';
   String get navSettings => _isPt ? 'Definições' : 'Settings';
 
-  // Home & Topic 1 sample navigation
   String get featuredSection => _isPt ? 'Em destaque' : 'Featured';
   String get featuredPill => _isPt ? 'Destaque' : 'Featured';
   String get recentSection => _isPt ? 'Recentes' : 'Recent';
@@ -30,6 +27,11 @@ class AppStrings {
   String get catTech => _isPt ? 'Tecnologia' : 'Technology';
   String get catBusiness => _isPt ? 'Economia' : 'Business';
   String get catSports => _isPt ? 'Desporto' : 'Sports';
+  String get catWorld => ptEn('Mundo', 'World');
+  String get catNation => ptEn('País', 'Nation');
+  String get catEntertainment => ptEn('Entretenimento', 'Entertainment');
+  String get catScience => ptEn('Ciência', 'Science');
+  String get catHealth => ptEn('Saúde', 'Health');
 
   String get newsAll => ptEn('Todos', 'All');
   String get newsCategory => ptEn('Categoria', 'Category');
@@ -106,7 +108,6 @@ class AppStrings {
       ? 'Vitória em Braga garante apuramento.'
       : 'Victory in Braga seals qualification.';
 
-  // Detail
   String get articleDetail => _isPt ? 'Notícia' : 'Article';
   String get sampleHeroBody => ptEn(
     'O centro deverá abrir em 2027. O projeto prevê espaço para equipas de investigação e acesso partilhado a equipamento de computação quântica por universidades e empresas.',
@@ -168,7 +169,6 @@ class AppStrings {
   String get openOriginalShort => ptEn('Abrir original', 'Open original');
   String get retry => ptEn('Tentar novamente', 'Try again');
 
-  // Settings
   String get appLanguage => _isPt ? 'Idioma da aplicação' : 'App language';
   String get portuguese => _isPt ? 'Português' : 'Portuguese';
   String get english => _isPt ? 'Inglês' : 'English';
@@ -194,7 +194,6 @@ class AppStrings {
   String get noCategories =>
       ptEn('Ainda não há categorias.', 'There are no categories yet.');
 
-  // Incremental placeholders
   String placeholderFor(String section) => _isPt
       ? 'O ecrã "$section" será implementado nos próximos tópicos.'
       : 'The "$section" screen will be implemented in upcoming topics.';

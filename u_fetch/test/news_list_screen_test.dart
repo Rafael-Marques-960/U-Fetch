@@ -6,8 +6,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:u_fetch/controllers/app_controller.dart';
+import 'package:u_fetch/screens/article_detail_screen.dart';
 import 'package:u_fetch/screens/news_list_screen.dart';
 import 'package:u_fetch/services/news_api_service.dart';
+import 'package:u_fetch/widgets/sample_news_card.dart';
 
 http.Response _article(String title) => http.Response(
   jsonEncode({
@@ -18,8 +20,12 @@ http.Response _article(String title) => http.Response(
   200,
 );
 
-Future<void> _openList(WidgetTester tester, MockClientHandler handler) async {
-  tester.view.physicalSize = const Size(412, 915);
+Future<void> _openList(
+  WidgetTester tester,
+  MockClientHandler handler, {
+  Size size = const Size(412, 915),
+}) async {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -41,6 +47,54 @@ Future<void> _openList(WidgetTester tester, MockClientHandler handler) async {
 }
 
 void main() {
+  testWidgets('Refresh falls back to the first result when the list shrinks', (
+    tester,
+  ) async {
+    final refresh = Completer<http.Response>();
+    var requests = 0;
+    await _openList(tester, (_) async {
+      if (++requests > 1) return refresh.future;
+      return http.Response(
+        jsonEncode({
+          'articles': [
+            for (var number = 1; number <= 3; number++)
+              {
+                'title': 'Old article $number',
+                'url': 'https://news.test/$number',
+              },
+          ],
+        }),
+        200,
+      );
+    }, size: const Size(1200, 800));
+
+    await tester.tap(find.byTooltip('Atualizar notícias'));
+    await tester.pump();
+    expect(requests, 2);
+    final thirdCard = find.widgetWithText(SampleNewsCard, 'Old article 3');
+    await tester.ensureVisible(thirdCard);
+    await tester.pump();
+    await tester.tap(thirdCard);
+    await tester.pump();
+    final details = find.byType(ArticleContent);
+    expect(
+      find.descendant(of: details, matching: find.text('Old article 3')),
+      findsOneWidget,
+    );
+
+    refresh.complete(_article('New article'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+      find.descendant(of: details, matching: find.text('New article')),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<SampleNewsCard>(find.byType(SampleNewsCard)).selected,
+      isTrue,
+    );
+  });
+
   for (final status in [200, 503]) {
     testWidgets('A late HTTP $status cannot replace the latest category', (
       tester,
