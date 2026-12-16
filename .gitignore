@@ -130,3 +130,6 @@ app.*.symbols
 
 # PDFs
 *.pdf
+
+# VS Code
+.vscode/
