@@ -4,6 +4,7 @@ Aplicação móvel de consulta de notícias desenvolvida em **Flutter** e **Dart
 
 O U-Fetch usa a API REST da **GNews** para apresentar notícias em destaque e recentes. Permite consultar notícias por categoria, pesquisar por palavras-chave, filtrar por idioma e abrir o artigo original.
 
+> **Nota final:** 20/20 valores.
 ---
 
 ## Funcionalidades principais
